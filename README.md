@@ -16,7 +16,7 @@ make api
 
 In another terminal in the same directory run `make web`. Open [the console](http://127.0.0.1:5173) and check [API docs](http://127.0.0.1:8000/docs). Stop other services on ports 8000 and 5173 first.
 
-The console checks API liveness. `make check` separately tests PostgreSQL on localhost:5436 and verifies Alembic metadata. There are no application tables yet. Use `make db-down` to stop PostgreSQL without deleting the volume. Local defaults work without a .env file. Keep overrides and secrets out of Git.
+The console checks API liveness. [Readiness](http://127.0.0.1:8000/api/v1/ready) also checks PostgreSQL. `make check` separately tests PostgreSQL on localhost:5436 and verifies Alembic metadata. There are no application tables yet. Use `make db-down` to stop PostgreSQL without deleting the volume. Local defaults work without a .env file. Keep overrides and secrets out of Git.
 
 ## Development
 
