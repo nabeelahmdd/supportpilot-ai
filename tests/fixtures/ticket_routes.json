@@ -1,0 +1,27 @@
+[
+  {
+    "ticket": "Where is order 123?",
+    "reply": "{\"category\":\"order\"}",
+    "expected": "order"
+  },
+  {
+    "ticket": "How long do I have to return an item?",
+    "reply": "{\"category\":\"policy\"}",
+    "expected": "policy"
+  },
+  {
+    "ticket": "Please connect me to a person.",
+    "reply": "{\"category\":\"escalation\"}",
+    "expected": "escalation"
+  },
+  {
+    "ticket": "Can you help?",
+    "reply": "{\"category\":\"refund\"}",
+    "expected": "escalation"
+  },
+  {
+    "ticket": "I need help.",
+    "reply": "not JSON",
+    "expected": "escalation"
+  }
+]
