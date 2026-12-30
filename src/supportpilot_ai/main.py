@@ -1,8 +1,37 @@
-from fastapi import FastAPI
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from uuid import uuid4
 
-app = FastAPI(title="SupportPilot AI", version="0.0.1")
+from fastapi import FastAPI, Request, Response
+
+from supportpilot_ai.api.health import router as health_router
+from supportpilot_ai.core.database import build_engine
 
 
-@app.get("/api/v1/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = build_engine()
+    app.state.engine = engine
+    try:
+        yield
+    finally:
+        await engine.dispose()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="SupportPilot AI", version="0.0.1", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def request_id(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        request.state.request_id = str(uuid4())
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    app.include_router(health_router, prefix="/api/v1")
+    return app
+
+
+app = create_app()

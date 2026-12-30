@@ -1,17 +1,12 @@
-"""CI database connectivity smoke test, using the same engine as the API."""
-
 import asyncio
 
-from sqlalchemy import text
-
-from supportpilot_ai.core.database import get_engine
+from supportpilot_ai.core.database import build_engine, ping_database
 
 
 async def main() -> None:
-    engine = get_engine()
+    engine = build_engine()
     try:
-        async with engine.connect() as connection:
-            await connection.execute(text("SELECT 1"))
+        await ping_database(engine)
     finally:
         await engine.dispose()
 
