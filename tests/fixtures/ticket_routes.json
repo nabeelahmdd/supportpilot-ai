@@ -1,22 +1,22 @@
 [
   {
     "ticket": "Where is order 123?",
-    "reply": "{\"route\":\"order\"}",
+    "reply": "{\"category\":\"order\"}",
     "expected": "order"
   },
   {
     "ticket": "How long do I have to return an item?",
-    "reply": "{\"route\":\"policy\"}",
+    "reply": "{\"category\":\"policy\"}",
     "expected": "policy"
   },
   {
     "ticket": "Please connect me to a person.",
-    "reply": "{\"route\":\"escalation\"}",
+    "reply": "{\"category\":\"escalation\"}",
     "expected": "escalation"
   },
   {
     "ticket": "Can you help?",
-    "reply": "{\"route\":\"refund\"}",
+    "reply": "{\"category\":\"refund\"}",
     "expected": "escalation"
   },
   {
