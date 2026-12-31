@@ -68,3 +68,81 @@ def test_duplicate_model_is_rejected(deployment):
     deployment.llm_fallback_model = OPENAI
     with pytest.raises(LLMConfigurationError):
         get_fallback_model()
+
+
+@pytest.mark.parametrize("primary", [OPENAI, GEMINI])
+def test_cross_provider_recovery(primary, deployment, monkeypatch):
+    deployment.llm_model = primary
+    deployment.llm_fallback_model = GEMINI if primary == OPENAI else OPENAI
+    calls = install_transports(monkeypatch, fail=primary)
+    response = classify()
+    assert response.json() == {"category": "order"}
+    assert calls == [primary, primary, deployment.llm_fallback_model]
+
+
+@pytest.mark.parametrize("reply", ['{"category":"other"}', "bad JSON"])
+def test_openai_invalid_output_escalates_without_replay(
+    deployment, monkeypatch, caplog, reply
+):
+    deployment.llm_model = OPENAI
+    deployment.llm_fallback_model = GEMINI
+    calls = install_transports(monkeypatch, reply=reply)
+    assert classify().json() == {"category": "escalation"}
+    assert "classification_invalid_output" in caplog.text
+    assert calls == [OPENAI]
+
+
+def classify():
+    from fastapi.testclient import TestClient
+
+    from supportpilot_ai.main import create_app
+
+    with TestClient(create_app()) as client:
+        return client.post("/api/v1/tickets/classify", json={"query": "Order status?"})
+
+
+def install_transports(monkeypatch, *, fail=None, reply='{"category":"order"}'):
+    from google.genai import types
+    from google.genai.errors import ServerError
+    from google.genai.models import AsyncModels
+    from httpx import Response
+
+    calls = []
+
+    async def google_send(self, **kwargs):
+        calls.append(GEMINI)
+        if fail == GEMINI:
+            raise ServerError(503, {"error": {"message": "offline", "code": 503}})
+        content = types.Content(role="model", parts=[types.Part(text=reply)])
+        return types.GenerateContentResponse(
+            candidates=[types.Candidate(content=content, finish_reason="STOP")]
+        )
+
+    async def openai_send(request, **kwargs):
+        calls.append(OPENAI)
+        if fail == OPENAI:
+            return Response(
+                503, json={"error": {"message": "offline"}}, request=request
+            )
+        return Response(
+            200,
+            request=request,
+            json={
+                "id": "chatcmpl-offline",
+                "created": 1,
+                "model": "gpt-4.1-mini",
+                "object": "chat.completion",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": reply},
+                        "finish_reason": "stop",
+                    }
+                ],
+            },
+        )
+
+    monkeypatch.setattr(AsyncModels, "generate_content", google_send)
+    model = get_model() if get_settings().llm_model == OPENAI else get_fallback_model()
+    monkeypatch.setattr(model.root_async_client._client, "send", openai_send)
+    return calls

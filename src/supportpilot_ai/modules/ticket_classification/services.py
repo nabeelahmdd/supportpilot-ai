@@ -2,6 +2,7 @@ import logging
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
+from pydantic import ValidationError
 
 from supportpilot_ai.core.tracing import request_id
 from supportpilot_ai.modules.llm import execute_chain
@@ -12,9 +13,11 @@ from supportpilot_ai.modules.ticket_classification.schemas import (
 logger = logging.getLogger(__name__)
 
 
-async def classify_ticket(
+async def invoke_classification(
     query: str,
     chain: Runnable[dict[str, object], TicketClassification],
+    *,
+    run_name: str,
 ) -> TicketClassification:
     payload: dict[str, object] = {
         "company_name": "SupportPilot",
@@ -25,7 +28,23 @@ async def classify_ticket(
         return await execute_chain(
             chain=chain,
             payload=payload,
-            run_name="ticket_classification",
+            run_name=run_name,
+        )
+    except ValidationError as exc:
+        # OpenAI parses the Pydantic response inside its SDK. Preserve unrelated
+        # validation errors so configuration or programming errors stay visible.
+        if exc.title != TicketClassification.__name__:
+            raise
+        raise OutputParserException("Invalid ticket classification") from exc
+
+
+async def classify_ticket(
+    query: str,
+    chain: Runnable[dict[str, object], TicketClassification],
+) -> TicketClassification:
+    try:
+        return await invoke_classification(
+            query, chain, run_name="ticket_classification"
         )
     except OutputParserException:
         logger.warning("classification_invalid_output request_id=%s", request_id.get())

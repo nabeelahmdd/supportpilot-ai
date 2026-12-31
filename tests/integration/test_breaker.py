@@ -65,3 +65,35 @@ def test_only_one_recovery_probe(monkeypatch):
             await close_redis()
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=10))
+
+
+def test_provider_prefix_isolates_breaker_state(monkeypatch):
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL for the shared breaker test")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    monkeypatch.setattr(settings, "app_env", uuid4().hex)
+    monkeypatch.setattr(settings, "llm_model", "openai:shared-name")
+    prefix = f"supportpilot:{settings.app_env}:classification:"
+    first = prefix + "openai:shared-name"
+    second = prefix + "google_genai:shared-name"
+
+    async def scenario():
+        client = get_redis()
+        try:
+            await client.hset(
+                first, mapping={"generation": "open", "until": 9999999999}
+            )
+            chain = protect_primary(RunnableLambda(lambda query: "ok"))
+            with pytest.raises(CircuitOpen):
+                await chain.ainvoke("same model suffix")
+            monkeypatch.setattr(settings, "llm_model", "google_genai:shared-name")
+            assert await chain.ainvoke("same model suffix") == "ok"
+            assert await client.exists(second)
+            assert await client.hget(first, "generation") == "open"
+        finally:
+            await client.delete(first, second)
+            await close_redis()
+
+    asyncio.run(scenario())

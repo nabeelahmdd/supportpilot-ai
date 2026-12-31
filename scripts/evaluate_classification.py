@@ -10,9 +10,11 @@ from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.exceptions import OutputParserException
 
 from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.modules.llm import execute_chain
 from supportpilot_ai.modules.llm.breaker import close_redis
-from supportpilot_ai.modules.ticket_classification import get_classification_chain
+from supportpilot_ai.modules.ticket_classification import (
+    get_classification_chain,
+    invoke_classification,
+)
 
 FIXTURE = Path(__file__).resolve().parents[1] / "tests/fixtures/ticket_routes.json"
 
@@ -26,14 +28,10 @@ async def evaluate() -> None:
     try:
         with get_usage_metadata_callback() as usage:
             for index, case in enumerate(examples, start=1):
-                payload: dict[str, object] = {
-                    "query": case["ticket"],
-                    "company_name": "SupportPilot",
-                }
                 start = perf_counter()
                 try:
-                    result = await execute_chain(
-                        chain, payload, run_name="classification_evaluation"
+                    result = await invoke_classification(
+                        case["ticket"], chain, run_name="classification_evaluation"
                     )
                     actual: str = result.category
                 except OutputParserException:

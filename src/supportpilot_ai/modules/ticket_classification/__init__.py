@@ -10,6 +10,7 @@ from supportpilot_ai.modules.ticket_classification.schemas import (
 )
 from supportpilot_ai.modules.ticket_classification.services import (
     classify_ticket,
+    invoke_classification,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "classification_prompt",
     "get_classification_chain",
     "classify_ticket",
+    "invoke_classification",
 ]
