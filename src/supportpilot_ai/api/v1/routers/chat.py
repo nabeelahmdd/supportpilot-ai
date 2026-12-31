@@ -6,19 +6,31 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.runnables import Runnable
 
 from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.modules.chat import ChatRequest, get_chat_chain, stream_chat
+from supportpilot_ai.modules.chat import (
+    ChatRequest,
+    get_chat_chain,
+    stream_chat,
+)
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 ChatChain = Annotated[Runnable[dict[str, object], str], Depends(get_chat_chain)]
 
 
+async def chat_batches(
+    payload: ChatRequest, chain: ChatChain
+) -> AsyncIterator[AsyncIterator[str]]:
+    # The request owns the producer even if FastAPI stops pulling SSE events.
+    async with stream_chat(payload.query, chain) as batches:
+        yield batches
+
+
 @router.post("/stream", response_class=EventSourceResponse)
 async def chat_stream(
-    request: Request, payload: ChatRequest, chain: ChatChain
+    request: Request, batches: Annotated[AsyncIterator[str], Depends(chat_batches)]
 ) -> AsyncIterator[ServerSentEvent]:
     request_id = request.state.request_id
     try:
-        async for text in stream_chat(payload.query, chain):
+        async for text in batches:
             yield ServerSentEvent(event="token", data={"text": text})
     except ApplicationError as exc:
         # HTTP headers have already been sent. Terminate with an SSE error.

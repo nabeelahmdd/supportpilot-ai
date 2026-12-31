@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     langsmith_api_key: SecretStr | None = None
     llm_failure_threshold: int = Field(default=5, ge=1)
     llm_cooldown_seconds: int = Field(default=30, ge=1)
+    stream_batch_bytes: int = Field(default=1024, ge=4, le=65536)
+    stream_flush_ms: int = Field(default=50, ge=1, le=1000)
 
 
 @lru_cache

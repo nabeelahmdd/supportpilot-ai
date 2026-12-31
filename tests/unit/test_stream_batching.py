@@ -1,0 +1,52 @@
+import asyncio
+
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.modules.chat.batching import batched_stream
+
+
+def test_bounded_unicode_batches_and_flush(monkeypatch):
+    monkeypatch.setattr(get_settings(), "stream_batch_bytes", 5)
+    monkeypatch.setattr(get_settings(), "stream_flush_ms", 20)
+
+    async def scenario():
+        release = asyncio.Event()
+
+        async def source(emit):
+            await emit("a")
+            await emit("b")
+            await emit("c")
+            await release.wait()
+            await emit("😀😀!")
+
+        async with batched_stream(source) as chunks:
+            assert await anext(chunks) == "a"
+            assert await asyncio.wait_for(anext(chunks), 1) == "bc"
+            release.set()
+            assert [chunk async for chunk in chunks] == ["😀", "😀!"]
+
+    asyncio.run(scenario())
+
+
+def test_full_queue_disconnect_closes_source():
+    async def scenario():
+        closed = asyncio.Event()
+        blocked = asyncio.Event()
+        count = 0
+
+        async def source(emit):
+            nonlocal count
+            try:
+                while True:
+                    count += 1
+                    if count == 2:
+                        blocked.set()
+                    await emit("some text")
+            finally:
+                closed.set()
+
+        async with batched_stream(source):
+            await asyncio.wait_for(blocked.wait(), 1)
+            assert count == 2
+        assert closed.is_set()
+
+    asyncio.run(scenario())
