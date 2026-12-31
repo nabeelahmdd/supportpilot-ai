@@ -3,7 +3,7 @@ from typing import cast
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 
-from supportpilot_ai.modules.llm.resilience import with_retry
+from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 from supportpilot_ai.modules.ticket_classification.prompts import (
     classification_prompt,
 )
@@ -14,13 +14,23 @@ from supportpilot_ai.modules.ticket_classification.schemas import (
 
 def build_classification_chain(
     model: BaseChatModel,
+    fallback: BaseChatModel | None = None,
 ) -> Runnable[dict[str, object], TicketClassification]:
     structured_model = model.with_structured_output(
         TicketClassification,
         method="json_schema",
     )
 
+    primary = with_retry(structured_model)
+    if fallback is not None:
+        secondary = fallback.with_structured_output(
+            TicketClassification, method="json_schema"
+        )
+        primary = primary.with_fallbacks(
+            [secondary], exceptions_to_handle=TRANSIENT_ERRORS
+        )
+
     return cast(
         Runnable[dict[str, object], TicketClassification],
-        classification_prompt | with_retry(structured_model),
+        classification_prompt | primary,
     )

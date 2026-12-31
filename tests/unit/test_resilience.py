@@ -29,3 +29,28 @@ def test_invalid_request_is_never_retried():
     with pytest.raises(ModelInvalidRequestError):
         asyncio.run(with_retry(RunnableLambda(call)).ainvoke("query"))
     assert call.await_count == 1
+
+
+def test_fallback_uses_same_contract_once():
+    from unittest.mock import Mock
+
+    from supportpilot_ai.modules.ticket_classification.chain import (
+        build_classification_chain,
+    )
+    from supportpilot_ai.modules.ticket_classification.schemas import (
+        TicketClassification,
+    )
+
+    primary, fallback = Mock(), Mock()
+    fail = AsyncMock(side_effect=ModelTimeoutError("slow"))
+    recover = AsyncMock(return_value=TicketClassification(category="order"))
+    primary.with_structured_output.return_value = RunnableLambda(fail)
+    fallback.with_structured_output.return_value = RunnableLambda(recover)
+    chain = build_classification_chain(primary, fallback)
+    payload = {"query": "Where is order 123?", "company_name": "SupportPilot"}
+    assert asyncio.run(execute_chain(chain, payload)).category == "order"
+    assert fail.await_count == 2
+    assert recover.await_count == 1
+    assert primary.with_structured_output.call_args == (
+        fallback.with_structured_output.call_args
+    )
