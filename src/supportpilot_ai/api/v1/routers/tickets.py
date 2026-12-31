@@ -6,6 +6,7 @@ from langchain_core.runnables import Runnable
 from supportpilot_ai.modules.ticket_classification import (
     TicketClassification,
     TicketClassificationRequest,
+    classify_ticket,
     get_classification_chain,
 )
 
@@ -24,13 +25,11 @@ ClassificationChain = Annotated[
     "/classify",
     response_model=TicketClassification,
 )
-async def classify_ticket(
+async def classify_ticket_endpoint(
     payload: TicketClassificationRequest,
     chain: ClassificationChain,
 ) -> TicketClassification:
-    return await chain.ainvoke(
-        {
-            "company_name": "SupportPilot",
-            "query": payload.query,
-        }
+    return await classify_ticket(
+        query=payload.query,
+        chain=chain,
     )

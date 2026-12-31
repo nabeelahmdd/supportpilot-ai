@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     )
     google_api_key: SecretStr | None = None
     llm_model: str = "google_genai:gemini-3.1-flash-lite"
+    llm_timeout_seconds: float = Field(default=30, gt=0)
 
 
 @lru_cache

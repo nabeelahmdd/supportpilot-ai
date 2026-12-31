@@ -8,10 +8,14 @@ from supportpilot_ai.modules.ticket_classification.schemas import (
     TicketClassification,
     TicketClassificationRequest,
 )
+from supportpilot_ai.modules.ticket_classification.services import (
+    classify_ticket,
+)
 
 __all__ = [
     "TicketClassification",
     "TicketClassificationRequest",
     "classification_prompt",
     "get_classification_chain",
+    "classify_ticket",
 ]
