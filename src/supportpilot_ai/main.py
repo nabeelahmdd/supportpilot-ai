@@ -11,6 +11,7 @@ from supportpilot_ai.api.health import router as health_router
 from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.database import build_engine
 from supportpilot_ai.core.exceptions import ApplicationError
+from supportpilot_ai.modules.llm.breaker import close_redis
 
 
 @asynccontextmanager
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await engine.dispose()
+        await close_redis()
 
 
 def create_app() -> FastAPI:

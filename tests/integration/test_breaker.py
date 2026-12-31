@@ -1,0 +1,67 @@
+import asyncio
+import os
+from uuid import uuid4
+
+import pytest
+from langchain_core.exceptions import ModelTimeoutError
+from langchain_core.runnables import RunnableLambda
+from pydantic import SecretStr
+
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.modules.llm.breaker import (
+    CircuitOpen,
+    close_redis,
+    get_redis,
+    protect_primary,
+)
+
+
+def test_only_one_recovery_probe(monkeypatch):
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL for the shared breaker test")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    monkeypatch.setattr(settings, "app_env", uuid4().hex)
+    monkeypatch.setattr(settings, "llm_failure_threshold", 1)
+    key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
+
+    async def scenario():
+        client = get_redis()
+        calls = 0
+        release = asyncio.Event()
+
+        async def model(query):
+            nonlocal calls
+            calls += 1
+            if calls <= 2:
+                raise ModelTimeoutError("offline")
+            await release.wait()
+            return "ok"
+
+        chain = protect_primary(RunnableLambda(model))
+        try:
+            with pytest.raises(ModelTimeoutError):
+                await chain.ainvoke("open")
+            with pytest.raises(CircuitOpen):
+                await chain.ainvoke("reject")
+            assert calls == 2
+            await client.hset(key, "until", 0)
+            probe = asyncio.create_task(chain.ainvoke("probe"))
+            async with asyncio.timeout(3):
+                while calls == 2:
+                    await asyncio.sleep(0.01)
+            results = await asyncio.gather(
+                *(chain.ainvoke("compete") for _ in range(8)), return_exceptions=True
+            )
+            assert all(isinstance(result, CircuitOpen) for result in results)
+            assert calls == 3
+            release.set()
+            assert await probe == "ok"
+            assert await chain.ainvoke("closed") == "ok"
+        finally:
+            release.set()
+            await client.delete(key)
+            await close_redis()
+
+    asyncio.run(asyncio.wait_for(scenario(), timeout=10))

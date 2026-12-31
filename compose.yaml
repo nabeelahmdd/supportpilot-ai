@@ -1,5 +1,9 @@
 # Local development ONLY. Never expose this service publicly.
 services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
   postgres:
     image: postgres:17-alpine
     environment:
@@ -18,3 +22,4 @@ services:
 
 volumes:
   supportpilot_pgdata:
+
