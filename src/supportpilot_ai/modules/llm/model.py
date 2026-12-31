@@ -23,4 +23,6 @@ def get_model() -> BaseChatModel:
         model=settings.llm_model,
         api_key=settings.google_api_key.get_secret_value(),
         timeout=settings.llm_provider_timeout_seconds,
+        # Gemini counts the first attempt. LangChain owns the retry budget.
+        max_retries=1,
     )

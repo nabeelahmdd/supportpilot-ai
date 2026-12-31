@@ -1,10 +1,14 @@
 import asyncio
 
-from langchain_core.exceptions import ModelTimeoutError
+from langchain_core.exceptions import ModelError, ModelRateLimitError, ModelTimeoutError
 from langchain_core.runnables import Runnable
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
+from supportpilot_ai.modules.llm.exceptions import (
+    LLMRateLimitError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 
 
 async def execute_chain[Input, Output](
@@ -19,3 +23,8 @@ async def execute_chain[Input, Output](
 
     except (TimeoutError, ModelTimeoutError) as exc:
         raise LLMTimeoutError() from exc
+
+    except ModelRateLimitError as exc:
+        raise LLMRateLimitError() from exc
+    except ModelError as exc:
+        raise LLMUnavailableError() from exc

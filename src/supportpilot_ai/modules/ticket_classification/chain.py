@@ -3,6 +3,7 @@ from typing import cast
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 
+from supportpilot_ai.modules.llm.resilience import with_retry
 from supportpilot_ai.modules.ticket_classification.prompts import (
     classification_prompt,
 )
@@ -21,5 +22,5 @@ def build_classification_chain(
 
     return cast(
         Runnable[dict[str, object], TicketClassification],
-        classification_prompt | structured_model,
+        classification_prompt | with_retry(structured_model),
     )
