@@ -1,6 +1,6 @@
 # SP-001 · LangChain ticket classification
 
-The walkthrough is complete. The practical implementation starts on `feature/sp-001-implementation` from the merged foundation.
+The implementation is in review. Start with the [review lab](REVIEW.md) for current behavior and tests. The original learning sequence follows.
 
 1. Start with [the offline exercise](SP-001.md). Verify all five synthetic replies.
 2. Build the model dependency and the ticket prompt, schema and chain. Use absolute imports and expose public names through package exports.
