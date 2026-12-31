@@ -1,10 +1,8 @@
-# SP-001 · LangChain ticket classification
+# SupportPilot service overview
 
-The implementation is in review. Start with the [review lab](REVIEW.md) for current behavior and tests. The original learning sequence follows.
+The FastAPI backend exposes ticket classification and streaming chat. The React console reports service health. Use synthetic requests until authentication and tenant authorization are available.
 
-1. Start with [the offline exercise](SP-001.md). Verify all five synthetic replies.
-2. Build the model dependency and the ticket prompt, schema and chain. Use absolute imports and expose public names through package exports.
-3. Register the classification API and test it with a fake model. Run real model evaluation separately.
-4. Add bounded failure handling, SSE chat and LangSmith tracing using synthetic data.
-
-Keep secrets in local environment variables. Review the diff and run the checks before opening the implementation PR.
+- [API contracts](SP-001.md)
+- [Runtime configuration and verification](REVIEW.md)
+- [Implementation status](STATUS.md)
+- [Architecture](ARCHITECTURE.md)
