@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,8 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://supportpilot:postgres@127.0.0.1:5436/supportpilot"
     )
+    google_api_key: SecretStr | None = None
+    llm_model: str = "google_genai:gemini-3.1-flash-lite"
 
 
 @lru_cache
