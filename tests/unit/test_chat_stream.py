@@ -29,3 +29,40 @@ def test_stream_has_one_terminal_event(fail):
         assert events == ["event: token", "event: token", "event: done"]
         assert " world" in response.text
     assert response.headers["X-Request-ID"] in response.text
+
+
+@pytest.mark.parametrize("mode", ["empty", "timeout", "idle", "partial"])
+def test_switch_only_before_first_text(monkeypatch, mode):
+    import asyncio
+
+    from supportpilot_ai.core.config import get_settings
+    from supportpilot_ai.modules.chat import get_chat_fallback
+
+    monkeypatch.setattr(get_settings(), "stream_first_text_seconds", 0.1)
+    monkeypatch.setattr(get_settings(), "stream_idle_seconds", 0.1)
+    calls = []
+
+    async def primary(payload):
+        yield ""
+        if mode in ("partial", "idle"):
+            yield "started"
+        if mode in ("timeout", "idle"):
+            await asyncio.sleep(5)
+        if mode == "partial":
+            raise ModelTimeoutError("offline")
+
+    async def fallback(payload):
+        calls.append(1)
+        yield "recovered"
+
+    app = create_app()
+    app.dependency_overrides[get_chat_chain] = lambda: RunnableLambda(primary)
+    app.dependency_overrides[get_chat_fallback] = lambda: RunnableLambda(fallback)
+    with TestClient(app) as client:
+        text = client.post("/api/v1/chat/stream", json={"query": "Hi"}).text
+    if mode in ("empty", "timeout"):
+        assert calls == [1]
+        assert "recovered" in text and "event: done" in text
+    else:
+        assert calls == []
+        assert "started" in text and "llm_timeout" in text

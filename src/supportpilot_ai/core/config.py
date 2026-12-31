@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     llm_cooldown_seconds: int = Field(default=30, ge=1)
     stream_batch_bytes: int = Field(default=1024, ge=4, le=65536)
     stream_flush_ms: int = Field(default=50, ge=1, le=1000)
+    stream_first_text_seconds: float = Field(default=5, gt=0)
+    stream_idle_seconds: float = Field(default=15, gt=0)
 
 
 @lru_cache
