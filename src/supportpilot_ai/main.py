@@ -11,6 +11,7 @@ from supportpilot_ai.api.health import router as health_router
 from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.database import build_engine
 from supportpilot_ai.core.exceptions import ApplicationError
+from supportpilot_ai.core.tracing import request_id as current_request_id
 from supportpilot_ai.modules.llm.breaker import close_redis
 
 
@@ -33,7 +34,11 @@ def create_app() -> FastAPI:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         request.state.request_id = str(uuid4())
-        response = await call_next(request)
+        token = current_request_id.set(request.state.request_id)
+        try:
+            response = await call_next(request)
+        finally:
+            current_request_id.reset(token)
         response.headers["X-Request-ID"] = request.state.request_id
         return response
 

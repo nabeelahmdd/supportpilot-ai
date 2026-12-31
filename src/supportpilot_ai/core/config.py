@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=30, gt=0)
     redis_url: SecretStr | None = None
     app_env: str = "development"
+    tenant_id: str = "demo"
+    langsmith_tracing: bool = False
+    langsmith_project: str = "supportpilot"
+    langsmith_api_key: SecretStr | None = None
     llm_failure_threshold: int = Field(default=5, ge=1)
     llm_cooldown_seconds: int = Field(default=30, ge=1)
 

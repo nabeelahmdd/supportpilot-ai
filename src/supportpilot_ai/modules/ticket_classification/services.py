@@ -18,4 +18,5 @@ async def classify_ticket(
     return await execute_chain(
         chain=chain,
         payload=payload,
+        run_name="ticket_classification",
     )

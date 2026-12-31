@@ -1,0 +1,45 @@
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from langchain_core.runnables import RunnableLambda
+
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.tracing import request_id, trace_run
+from supportpilot_ai.main import create_app
+from supportpilot_ai.modules.ticket_classification import get_classification_chain
+
+
+def test_metadata_is_scoped_to_server_request(monkeypatch):
+    monkeypatch.setattr(get_settings(), "langsmith_tracing", False)
+    seen = []
+
+    async def fake(payload, config):
+        seen.append(config["metadata"])
+        return {"category": "order"}
+
+    app = create_app()
+    app.dependency_overrides[get_classification_chain] = lambda: RunnableLambda(fake)
+    with TestClient(app) as client:
+        for _ in range(2):
+            response = client.post(
+                "/api/v1/tickets/classify",
+                headers={"X-Tenant-ID": "spoof", "X-Request-ID": "spoof"},
+                json={"query": "Order 123?"},
+            )
+            assert response.status_code == 200
+            assert seen[-1]["request_id"] == response.headers["X-Request-ID"]
+            assert seen[-1]["tenant_id"] == get_settings().tenant_id
+    assert seen[0]["request_id"] != seen[1]["request_id"]
+    assert request_id.get() is None
+
+
+def test_tracing_opt_in(monkeypatch):
+    monkeypatch.setattr(get_settings(), "langsmith_tracing", True)
+    with (
+        patch("supportpilot_ai.core.tracing._client") as client,
+        patch("supportpilot_ai.core.tracing.tracing_context") as context,
+    ):
+        with trace_run("example") as config:
+            assert config["run_name"] == "example"
+        assert context.call_args.kwargs["client"] == client.return_value
+        assert context.call_args.kwargs["enabled"] is True

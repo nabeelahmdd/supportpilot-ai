@@ -4,6 +4,7 @@ from langchain_core.exceptions import ModelError, ModelRateLimitError, ModelTime
 from langchain_core.runnables import Runnable
 
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.tracing import trace_run
 from supportpilot_ai.modules.llm.exceptions import (
     LLMRateLimitError,
     LLMTimeoutError,
@@ -14,12 +15,15 @@ from supportpilot_ai.modules.llm.exceptions import (
 async def execute_chain[Input, Output](
     chain: Runnable[Input, Output],
     payload: Input,
+    *,
+    run_name: str = "llm_execution",
 ) -> Output:
     settings = get_settings()
 
     try:
         async with asyncio.timeout(settings.llm_timeout_seconds):
-            return await chain.ainvoke(payload)
+            with trace_run(run_name) as config:
+                return await chain.ainvoke(payload, config=config)
 
     except (TimeoutError, ModelTimeoutError) as exc:
         raise LLMTimeoutError() from exc
