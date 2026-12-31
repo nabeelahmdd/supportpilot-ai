@@ -11,6 +11,7 @@ from supportpilot_ai.modules.chat import (
     get_chat_chain,
     get_chat_fallback,
     stream_chat,
+    stream_slot,
 )
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -18,6 +19,7 @@ ChatChain = Annotated[Runnable[dict[str, object], str], Depends(get_chat_chain)]
 
 
 async def chat_batches(
+    request: Request,
     payload: ChatRequest,
     chain: ChatChain,
     fallback: Annotated[
@@ -25,7 +27,10 @@ async def chat_batches(
     ],
 ) -> AsyncIterator[AsyncIterator[str]]:
     # The request owns the producer even if FastAPI stops pulling SSE events.
-    async with stream_chat(payload.query, chain, fallback) as batches:
+    async with (
+        stream_slot(request.app.state.stream_slots),
+        stream_chat(payload.query, chain, fallback) as batches,
+    ):
         yield batches
 
 

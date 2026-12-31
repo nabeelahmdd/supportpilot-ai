@@ -64,5 +64,36 @@ def test_transport_releases_producer(mode, monkeypatch):
         await asyncio.wait_for(closed.wait(), 1)
         assert 1 <= count <= 15
         assert len(messages) == 2
+        assert app.state.stream_slots.borrowed_tokens == 0
 
     asyncio.run(scenario())
+
+
+def test_worker_limit_rejects_before_headers_and_releases(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(get_settings(), "stream_worker_limit", 1)
+    app = create_app()
+    calls = []
+
+    async def model(payload):
+        calls.append(1)
+        yield "ok"
+
+    app.dependency_overrides[get_chat_chain] = lambda: RunnableLambda(model)
+    app.dependency_overrides[get_chat_fallback] = lambda: None
+    slots = app.state.stream_slots
+    with TestClient(app) as client:
+        client.portal.call(slots.acquire_on_behalf_of_nowait, "occupied")
+        try:
+            response = client.post("/api/v1/chat/stream", json={"query": "Hi"})
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == "stream_capacity"
+            assert not calls
+        finally:
+            client.portal.call(slots.release_on_behalf_of, "occupied")
+        assert (
+            client.post("/api/v1/chat/stream", json={"query": "Hi"}).status_code == 200
+        )
+        assert calls == [1]
+        assert slots.borrowed_tokens == 0
