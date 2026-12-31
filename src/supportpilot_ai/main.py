@@ -4,9 +4,13 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
 
+from supportpilot_ai.api.exception_handlers import (
+    application_exception_handler,
+)
 from supportpilot_ai.api.health import router as health_router
 from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.database import build_engine
+from supportpilot_ai.core.exceptions import ApplicationError
 
 
 @asynccontextmanager
@@ -30,6 +34,11 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         return response
+
+    app.add_exception_handler(
+        ApplicationError,
+        application_exception_handler,
+    )
 
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(api_router)
