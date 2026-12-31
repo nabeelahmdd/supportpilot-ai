@@ -1,0 +1,66 @@
+"""Keep request context active through the last ASGI response write."""
+
+import asyncio
+from uuid import uuid4
+
+from anyio import BrokenResourceError
+from starlette.datastructures import MutableHeaders
+from starlette.requests import ClientDisconnect
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.tracing import request_id
+
+
+class RequestTransport:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        identifier = str(uuid4())
+        scope.setdefault("state", {})["request_id"] = identifier
+        token = request_id.set(identifier)
+        streaming = False
+        disconnected = False
+
+        async def read() -> Message:
+            nonlocal disconnected
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                disconnected = True
+            return message
+
+        async def write(message: Message) -> None:
+            nonlocal streaming, disconnected
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["X-Request-ID"] = identifier
+                streaming = headers.get("content-type", "").startswith(
+                    "text/event-stream"
+                )
+            if not streaming:
+                await send(message)
+                return
+            try:
+                async with asyncio.timeout(get_settings().stream_send_seconds):
+                    await send(message)
+            except OSError as exc:
+                disconnected = True
+                # TimeoutError is an OSError. A blocked socket cannot carry an
+                # additional error event. Unwind the request and its producer.
+                raise ClientDisconnect() from exc
+
+        try:
+            await self.app(scope, read, write)
+        except* BrokenResourceError:
+            # FastAPI may close its keepalive channel while a send is pending.
+            if not (streaming and disconnected):
+                raise
+        except* ClientDisconnect:
+            if not streaming:
+                raise
+        finally:
+            request_id.reset(token)
