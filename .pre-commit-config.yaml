@@ -13,3 +13,9 @@ repos:
         language: system
         types_or: [python, pyi]
 
+      - id: mypy
+        name: Mypy strict type checking
+        entry: uv run --locked mypy src
+        language: system
+        pass_filenames: false
+        files: '(^src/.*\.pyi?$|^pyproject\.toml$|^uv\.lock$|^\.pre-commit-config\.yaml$)'
