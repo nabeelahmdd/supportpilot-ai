@@ -7,6 +7,7 @@ from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.modules.llm.exceptions import (
     LLMConfigurationError,
 )
+from supportpilot_ai.modules.llm.providers import provider_options
 
 
 @lru_cache(maxsize=1)
@@ -27,19 +28,8 @@ def get_fallback_model() -> BaseChatModel | None:
 
 def _build_model(name: str) -> BaseChatModel:
     settings = get_settings()
-    if not name.startswith("google_genai:"):
-        raise LLMConfigurationError()
-
-    if (
-        settings.google_api_key is None
-        or not settings.google_api_key.get_secret_value().strip()
-    ):
-        raise LLMConfigurationError()
-
     return init_chat_model(
         model=name,
-        api_key=settings.google_api_key.get_secret_value(),
         timeout=settings.llm_provider_timeout_seconds,
-        # Gemini counts the first attempt. LangChain owns the retry budget.
-        max_retries=1,
+        **provider_options(name, settings),
     )
