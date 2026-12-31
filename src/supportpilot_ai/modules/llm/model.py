@@ -22,4 +22,5 @@ def get_model() -> BaseChatModel:
     return init_chat_model(
         model=settings.llm_model,
         api_key=settings.google_api_key.get_secret_value(),
+        timeout=settings.llm_provider_timeout_seconds,
     )
