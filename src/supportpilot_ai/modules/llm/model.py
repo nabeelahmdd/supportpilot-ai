@@ -10,7 +10,10 @@ from supportpilot_ai.core.config import get_settings
 def get_model() -> BaseChatModel:
     settings = get_settings()
 
-    if not settings.google_api_key:
+    if (
+        settings.google_api_key is None
+        or not settings.google_api_key.get_secret_value().strip()
+    ):
         raise ValueError("Google API key is not configured")
 
     return init_chat_model(
