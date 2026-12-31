@@ -6,10 +6,12 @@ from supportpilot_ai.modules.ticket_classification.prompts import (
 )
 from supportpilot_ai.modules.ticket_classification.schemas import (
     TicketClassification,
+    TicketClassificationRequest,
 )
 
 __all__ = [
     "TicketClassification",
+    "TicketClassificationRequest",
     "classification_prompt",
     "get_classification_chain",
 ]

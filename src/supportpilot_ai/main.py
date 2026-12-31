@@ -5,6 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Request, Response
 
 from supportpilot_ai.api.health import router as health_router
+from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.database import build_engine
 
 
@@ -31,6 +32,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health_router, prefix="/api/v1")
+    app.include_router(api_router)
     return app
 
 
