@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import aclosing, asynccontextmanager, suppress
 
+from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
 
 type Emit = Callable[[str], Awaitable[None]]
@@ -70,7 +71,11 @@ async def batched_stream(
 
     async def emit(chunk: str) -> None:
         for part in _split(chunk, limit):
-            await queue.put(part)
+            if queue.full():
+                with metrics.queue_wait.time():
+                    await queue.put(part)
+            else:
+                queue.put_nowait(part)
 
     async def produce() -> None:
         try:

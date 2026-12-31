@@ -9,6 +9,7 @@ from uuid import uuid4
 from anyio import CapacityLimiter, WouldBlock
 from redis.exceptions import RedisError
 
+from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.exceptions import ApplicationError, ErrorCode
 from supportpilot_ai.core.redis import get_redis
@@ -47,6 +48,7 @@ async def _shared_slot() -> AsyncIterator[None]:
         return
     client = get_redis()
     if client is None:
+        metrics.rejections.labels("redis").inc()
         raise StreamCapacityError()
     key = f"supportpilot:{settings.app_env}:chat:leases"
     owner = uuid4().hex
@@ -59,8 +61,10 @@ async def _shared_slot() -> AsyncIterator[None]:
                 Awaitable[int], client.eval(_CLAIM, 1, key, limit, ttl_ms, owner)
             )
     except (RedisError, TimeoutError) as exc:
+        metrics.rejections.labels("redis").inc()
         raise StreamCapacityError() from exc
     if not admitted:
+        metrics.rejections.labels("global").inc()
         raise StreamCapacityError()
 
     budget = asyncio.timeout_at(deadline)
@@ -84,6 +88,7 @@ async def stream_slot(slots: CapacityLimiter) -> AsyncIterator[None]:
     try:
         slots.acquire_nowait()
     except WouldBlock as exc:
+        metrics.rejections.labels("worker").inc()
         raise StreamCapacityError() from exc
     try:
         async with _shared_slot():

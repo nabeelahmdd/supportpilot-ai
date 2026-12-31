@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from langchain_core.runnables import Runnable
 
+from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.modules.chat.batching import Emit, batched_stream
 from supportpilot_ai.modules.llm import execution_scope
@@ -51,6 +52,7 @@ async def stream_chat(
                 if emitted or fallback is None:
                     raise
             if not emitted and fallback is not None:
+                metrics.fallbacks.inc()
                 await attempt(fallback)
             if not emitted:
                 raise LLMUnavailableError()

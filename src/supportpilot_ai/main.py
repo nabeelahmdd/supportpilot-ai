@@ -8,6 +8,7 @@ from supportpilot_ai.api.exception_handlers import (
     application_exception_handler,
 )
 from supportpilot_ai.api.health import router as health_router
+from supportpilot_ai.api.metrics import stream_metrics
 from supportpilot_ai.api.transport import RequestTransport
 from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.config import get_settings
@@ -37,6 +38,9 @@ def create_app() -> FastAPI:
         ApplicationError,
         application_exception_handler,
     )
+
+    if get_settings().stream_metrics_enabled:
+        app.add_api_route("/metrics", stream_metrics, include_in_schema=False)
 
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(api_router)
