@@ -8,10 +8,9 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.redis import close_redis, get_redis
 from supportpilot_ai.modules.llm.breaker import (
     CircuitOpen,
-    close_redis,
-    get_redis,
     protect_primary,
 )
 

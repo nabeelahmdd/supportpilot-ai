@@ -13,7 +13,7 @@ from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.database import build_engine
 from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.modules.llm.breaker import close_redis
+from supportpilot_ai.core.redis import close_redis
 
 
 @asynccontextmanager

@@ -97,3 +97,16 @@ def test_worker_limit_rejects_before_headers_and_releases(monkeypatch):
         )
         assert calls == [1]
         assert slots.borrowed_tokens == 0
+
+
+def test_distributed_limit_requires_redis(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(get_settings(), "stream_global_limit", 1)
+    app = create_app()
+    app.dependency_overrides[get_chat_chain] = lambda: RunnableLambda(lambda _: "ok")
+    app.dependency_overrides[get_chat_fallback] = lambda: None
+    with TestClient(app) as client:
+        response = client.post("/api/v1/chat/stream", json={"query": "q"})
+        assert response.status_code == 503
+        assert app.state.stream_slots.borrowed_tokens == 0

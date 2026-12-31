@@ -10,6 +10,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.tracing import request_id
+from supportpilot_ai.modules.chat.admission import StreamExpired
 
 
 class RequestTransport:
@@ -59,7 +60,7 @@ class RequestTransport:
             # FastAPI may close its keepalive channel while a send is pending.
             if not (streaming and disconnected):
                 raise
-        except* ClientDisconnect:
+        except* (ClientDisconnect, StreamExpired):
             if not streaming:
                 raise
         finally:

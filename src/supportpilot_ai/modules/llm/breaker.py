@@ -1,16 +1,15 @@
 import logging
 from collections.abc import Awaitable
-from functools import lru_cache
 from math import ceil
 from typing import cast
 from uuid import uuid4
 
 from langchain_core.exceptions import ModelConnectionError
 from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.redis import get_redis
 from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 
 logger = logging.getLogger(__name__)
@@ -56,27 +55,6 @@ return 1
 
 class CircuitOpen(ModelConnectionError):
     """Skip primary attempts and let LangChain select the configured fallback."""
-
-
-@lru_cache(maxsize=1)
-def get_redis() -> Redis | None:
-    url = get_settings().redis_url
-    if not url or not url.get_secret_value():
-        return None
-    return Redis.from_url(
-        url.get_secret_value(),
-        decode_responses=True,
-        socket_connect_timeout=0.5,
-        socket_timeout=0.5,
-    )
-
-
-async def close_redis() -> None:
-    if get_redis.cache_info().currsize:
-        client = get_redis()
-        if client is not None:
-            await client.aclose()
-        get_redis.cache_clear()
 
 
 def protect_primary[Input, Output](
