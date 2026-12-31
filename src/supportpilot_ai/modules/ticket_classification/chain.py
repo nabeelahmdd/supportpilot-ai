@@ -1,3 +1,5 @@
+from typing import cast
+
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 
@@ -17,4 +19,7 @@ def build_classification_chain(
         method="json_schema",
     )
 
-    return classification_prompt | structured_model
+    return cast(
+        Runnable[dict[str, object], TicketClassification],
+        classification_prompt | structured_model,
+    )
