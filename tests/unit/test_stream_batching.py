@@ -50,3 +50,31 @@ def test_full_queue_disconnect_closes_source():
         assert closed.is_set()
 
     asyncio.run(scenario())
+
+
+def test_deadline_while_waiting_for_queue_space(monkeypatch):
+    import pytest
+    from langchain_core.runnables import RunnableLambda
+
+    from supportpilot_ai.modules.chat import stream_chat
+    from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
+
+    monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.1)
+
+    async def scenario():
+        closed = asyncio.Event()
+
+        async def source(payload):
+            try:
+                yield "first"
+                yield "blocked"
+            finally:
+                closed.set()
+
+        async with stream_chat("hi", RunnableLambda(source)) as chunks:
+            await asyncio.wait_for(closed.wait(), 2)
+            assert await anext(chunks) == "first"
+            with pytest.raises(LLMTimeoutError):
+                await asyncio.wait_for(anext(chunks), 1)
+
+    asyncio.run(scenario())
