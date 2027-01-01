@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from anyio import CapacityLimiter
+from redis.asyncio import Redis
 
 from supportpilot_ai.core.admission import (
     CapacityExceeded,
@@ -19,7 +20,9 @@ class ClassificationCapacityError(ApplicationError):
 
 
 @asynccontextmanager
-async def classification_slot(slots: CapacityLimiter) -> AsyncIterator[None]:
+async def classification_slot(
+    slots: CapacityLimiter, redis: Redis | None
+) -> AsyncIterator[None]:
     settings = get_settings()
     try:
         async with admission_slot(
@@ -27,6 +30,7 @@ async def classification_slot(slots: CapacityLimiter) -> AsyncIterator[None]:
             "classification",
             settings.classification_global_limit,
             settings.llm_timeout_seconds + 1,
+            redis,
         ):
             yield
     except CapacityExceeded as exc:

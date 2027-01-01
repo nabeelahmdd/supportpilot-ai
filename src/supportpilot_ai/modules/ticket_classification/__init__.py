@@ -1,7 +1,4 @@
 from supportpilot_ai.modules.ticket_classification.admission import classification_slot
-from supportpilot_ai.modules.ticket_classification.dependencies import (
-    get_classification_chain,
-)
 from supportpilot_ai.modules.ticket_classification.prompts import (
     classification_prompt,
 )
@@ -19,7 +16,6 @@ __all__ = [
     "TicketClassification",
     "TicketClassificationRequest",
     "classification_prompt",
-    "get_classification_chain",
     "classify_ticket",
     "invoke_classification",
 ]

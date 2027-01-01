@@ -3,8 +3,8 @@ from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelTimeoutError
 from langchain_core.runnables import RunnableLambda
 
+from supportpilot_ai.api.dependencies import get_chat_chain
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.chat import get_chat_chain
 
 
 @pytest.mark.parametrize("fail", [False, True])
@@ -35,8 +35,8 @@ def test_stream_has_one_terminal_event(fail):
 def test_switch_only_before_first_text(monkeypatch, mode):
     import asyncio
 
+    from supportpilot_ai.api.dependencies import get_chat_fallback
     from supportpilot_ai.core.config import get_settings
-    from supportpilot_ai.modules.chat import get_chat_fallback
 
     monkeypatch.setattr(get_settings(), "stream_first_text_seconds", 0.1)
     monkeypatch.setattr(get_settings(), "stream_idle_seconds", 0.1)

@@ -1,10 +1,13 @@
+from unittest.mock import patch
+
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.modules.llm import get_fallback_model, get_model
+from supportpilot_ai.main import create_app
+from supportpilot_ai.modules.llm import build_fallback_model, build_primary_model
 from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
-from supportpilot_ai.modules.ticket_classification import get_classification_chain
 
 OPENAI = "openai:gpt-4.1-mini"
 GEMINI = "google_genai:gemini-3.1-flash-lite"
@@ -16,23 +19,35 @@ def deployment(monkeypatch):
     monkeypatch.setattr(settings, "openai_api_key", SecretStr("offline-openai"))
     monkeypatch.setattr(settings, "google_api_key", SecretStr("offline-google"))
     monkeypatch.setattr(settings, "llm_provider_timeout_seconds", 7)
-    cached = (get_model, get_fallback_model, get_classification_chain)
-    for factory in cached:
-        factory.cache_clear()
-    yield settings
-    for factory in cached:
-        factory.cache_clear()
+    monkeypatch.setattr(settings, "ai_required", True)
+    return settings
 
 
 @pytest.mark.parametrize("primary,secondary", [(OPENAI, GEMINI), (GEMINI, OPENAI)])
-def test_provider_order_and_worker_cache(deployment, primary, secondary):
+def test_provider_order_and_runtime(deployment, primary, secondary):
     deployment.llm_model = primary
     deployment.llm_max_output_tokens = 512
     deployment.llm_fallback_model = secondary
-    first, second = get_model(), get_fallback_model()
-    assert first is get_model()
-    assert second is get_fallback_model()
-    assert get_classification_chain() is get_classification_chain()
+    models = []
+
+    def capture(factory):
+        model = factory()
+        models.append(model)
+        return model
+
+    with (
+        patch(
+            "supportpilot_ai.runtime.build_primary_model",
+            side_effect=lambda: capture(build_primary_model),
+        ),
+        patch(
+            "supportpilot_ai.runtime.build_fallback_model",
+            side_effect=lambda: capture(build_fallback_model),
+        ),
+        TestClient(create_app()) as api,
+    ):
+        assert api.app.state.runtime.ai.fallback is not None
+        first, second = models
     google, openai = (first, second) if primary == GEMINI else (second, first)
     assert google.google_api_key.get_secret_value() == "offline-google"
     assert google.max_retries == 1
@@ -48,7 +63,8 @@ def test_provider_order_and_worker_cache(deployment, primary, secondary):
 def test_reject_invalid_provider_config(deployment, name):
     deployment.llm_model = name
     with pytest.raises(LLMConfigurationError):
-        get_model()
+        with TestClient(create_app()):
+            pytest.fail("Invalid provider accepted")
 
 
 @pytest.mark.parametrize(
@@ -58,19 +74,20 @@ def test_only_configured_providers_need_keys(deployment, provider, secret):
     setattr(deployment, secret, SecretStr("  "))
     deployment.llm_model = GEMINI if provider == OPENAI else OPENAI
     deployment.llm_fallback_model = ""
-    assert get_model() is not None
-    assert get_fallback_model() is None
-    get_fallback_model.cache_clear()
+    with TestClient(create_app()) as api:
+        assert api.app.state.runtime.ai.fallback is None
     deployment.llm_fallback_model = provider
     with pytest.raises(LLMConfigurationError):
-        get_fallback_model()
+        with TestClient(create_app()):
+            pytest.fail("Invalid fallback accepted")
 
 
 def test_duplicate_model_is_rejected(deployment):
     deployment.llm_model = OPENAI
     deployment.llm_fallback_model = OPENAI
     with pytest.raises(LLMConfigurationError):
-        get_fallback_model()
+        with TestClient(create_app()):
+            pytest.fail("Invalid fallback accepted")
 
 
 @pytest.mark.parametrize("primary", [OPENAI, GEMINI])
@@ -156,6 +173,15 @@ def install_transports(monkeypatch, *, fail=None, reply='{"category":"order"}'):
         )
 
     monkeypatch.setattr(AsyncModels, "generate_content", google_send)
-    model = get_model() if get_settings().llm_model == OPENAI else get_fallback_model()
-    monkeypatch.setattr(model.root_async_client._client, "send", openai_send)
+    from supportpilot_ai.modules.llm import model as model_module
+
+    build = model_module._build_model
+
+    def offline_model(name):
+        model = build(name)
+        if name == OPENAI:
+            monkeypatch.setattr(model.root_async_client._client, "send", openai_send)
+        return model
+
+    monkeypatch.setattr(model_module, "_build_model", offline_model)
     return calls

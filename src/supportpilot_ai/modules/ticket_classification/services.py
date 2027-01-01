@@ -2,6 +2,7 @@ import logging
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.runnables import Runnable
+from langsmith import Client
 from pydantic import ValidationError
 
 from supportpilot_ai.core.tracing import request_id
@@ -18,6 +19,7 @@ async def invoke_classification(
     chain: Runnable[dict[str, object], TicketClassification],
     *,
     run_name: str,
+    tracing: Client | None = None,
 ) -> TicketClassification:
     payload: dict[str, object] = {
         "company_name": "SupportPilot",
@@ -29,6 +31,7 @@ async def invoke_classification(
             chain=chain,
             payload=payload,
             run_name=run_name,
+            tracing=tracing,
         )
     except ValidationError as exc:
         # OpenAI parses the Pydantic response inside its SDK. Preserve unrelated
@@ -41,10 +44,12 @@ async def invoke_classification(
 async def classify_ticket(
     query: str,
     chain: Runnable[dict[str, object], TicketClassification],
+    *,
+    tracing: Client | None = None,
 ) -> TicketClassification:
     try:
         return await invoke_classification(
-            query, chain, run_name="ticket_classification"
+            query, chain, run_name="ticket_classification", tracing=tracing
         )
     except OutputParserException:
         logger.warning("classification_invalid_output request_id=%s", request_id.get())

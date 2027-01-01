@@ -4,9 +4,9 @@ import json
 import pytest
 from langchain_core.runnables import RunnableLambda
 
+from supportpilot_ai.api.dependencies import get_chat_chain, get_chat_fallback
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.chat import get_chat_chain, get_chat_fallback
 
 
 @pytest.mark.parametrize("mode", ["blocked", "disconnect"])
@@ -59,7 +59,8 @@ def test_transport_releases_producer(mode, monkeypatch):
             "query_string": b"",
             "headers": [(b"content-type", b"application/json")],
         }
-        await asyncio.wait_for(app(scope, receive, send), 2)
+        async with app.router.lifespan_context(app):
+            await asyncio.wait_for(app(scope, receive, send), 2)
         assert started.is_set()
         await asyncio.wait_for(closed.wait(), 1)
         assert 1 <= count <= 15

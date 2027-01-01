@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from anyio import CapacityLimiter
+from redis.asyncio import Redis
 
 from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.admission import (
@@ -23,7 +24,9 @@ class StreamCapacityError(ApplicationError):
 
 
 @asynccontextmanager
-async def stream_slot(slots: CapacityLimiter) -> AsyncIterator[None]:
+async def stream_slot(
+    slots: CapacityLimiter, redis: Redis | None
+) -> AsyncIterator[None]:
     settings = get_settings()
     try:
         async with admission_slot(
@@ -31,6 +34,7 @@ async def stream_slot(slots: CapacityLimiter) -> AsyncIterator[None]:
             "chat",
             settings.stream_global_limit,
             settings.llm_timeout_seconds + settings.stream_send_seconds,
+            redis,
         ):
             yield
     except CapacityExceeded as exc:

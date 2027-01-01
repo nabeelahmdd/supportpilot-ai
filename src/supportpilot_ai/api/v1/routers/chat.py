@@ -5,11 +5,14 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.runnables import Runnable
 
+from supportpilot_ai.api.dependencies import (
+    RuntimeDependency,
+    get_chat_chain,
+    get_chat_fallback,
+)
 from supportpilot_ai.core.exceptions import ApplicationError
 from supportpilot_ai.modules.chat import (
     ChatRequest,
-    get_chat_chain,
-    get_chat_fallback,
     stream_chat,
     stream_slot,
 )
@@ -22,14 +25,15 @@ async def chat_batches(
     request: Request,
     payload: ChatRequest,
     chain: ChatChain,
+    runtime: RuntimeDependency,
     fallback: Annotated[
         Runnable[dict[str, object], str] | None, Depends(get_chat_fallback)
     ],
 ) -> AsyncIterator[AsyncIterator[str]]:
     # The request owns the producer even if FastAPI stops pulling SSE events.
     async with (
-        stream_slot(request.app.state.stream_slots),
-        stream_chat(payload.query, chain, fallback) as batches,
+        stream_slot(request.app.state.stream_slots, runtime.redis),
+        stream_chat(payload.query, chain, fallback, tracing=runtime.tracing) as batches,
     ):
         yield batches
 

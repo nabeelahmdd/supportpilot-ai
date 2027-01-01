@@ -10,13 +10,10 @@ from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.exceptions import OutputParserException
 
 from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.core.redis import close_redis
-from supportpilot_ai.core.tracing import close_tracing, prepare_tracing
 from supportpilot_ai.modules.ticket_classification import (
-    get_classification_chain,
     invoke_classification,
 )
-from supportpilot_ai.runtime import close_ai
+from supportpilot_ai.runtime import create_runtime
 
 FIXTURE = Path(__file__).resolve().parents[1] / "tests/fixtures/ticket_routes.json"
 
@@ -26,15 +23,17 @@ async def evaluate() -> None:
     # Parser failure simulations are not labeled intent examples.
     examples = [case for case in cases if not case.get("invalid_output")]
     correct = 0
-    try:
-        prepare_tracing()
-        chain = get_classification_chain()
+    async with create_runtime(require_ai=True) as runtime:
+        chain = runtime.require_ai().classification
         with get_usage_metadata_callback() as usage:
             for index, case in enumerate(examples, start=1):
                 start = perf_counter()
                 try:
                     result = await invoke_classification(
-                        case["ticket"], chain, run_name="classification_evaluation"
+                        case["ticket"],
+                        chain,
+                        run_name="classification_evaluation",
+                        tracing=runtime.tracing,
                     )
                     actual: str = result.category
                 except OutputParserException:
@@ -62,12 +61,6 @@ async def evaluate() -> None:
                     }
                 )
             )
-    finally:
-        try:
-            await close_ai()
-        finally:
-            close_tracing()
-            await close_redis()
 
 
 if __name__ == "__main__":

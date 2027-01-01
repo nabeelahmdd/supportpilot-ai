@@ -7,7 +7,7 @@ from anyio import CapacityLimiter
 from pydantic import SecretStr
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.redis import close_redis, get_redis
+from supportpilot_ai.core.redis import build_redis
 from supportpilot_ai.modules.chat.admission import StreamCapacityError, stream_slot
 
 
@@ -21,13 +21,13 @@ def test_shared_stream_limit(monkeypatch):
     monkeypatch.setattr(settings, "stream_global_limit", 1)
 
     async def scenario():
-        client = get_redis()
+        client = build_redis()
         key = f"supportpilot:{settings.app_env}:chat:leases"
         release = asyncio.Event()
         entered = asyncio.Event()
 
         async def worker():
-            async with stream_slot(CapacityLimiter(1)):
+            async with stream_slot(CapacityLimiter(1), client):
                 entered.set()
                 await release.wait()
 
@@ -47,6 +47,6 @@ def test_shared_stream_limit(monkeypatch):
         finally:
             release.set()
             await client.delete(key)
-            await close_redis()
+            await client.aclose()
 
     asyncio.run(scenario())

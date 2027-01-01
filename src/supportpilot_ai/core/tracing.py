@@ -8,22 +8,42 @@ from langchain_core.runnables import RunnableConfig
 from langsmith import Client, tracing_context
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.resources import WorkerResource
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
-@WorkerResource
-def _client() -> Client:
+logger = logging.getLogger(__name__)
+
+
+def build_tracing_client() -> Client | None:
     settings = get_settings()
-    key = settings.langsmith_api_key
-    if not key or not key.get_secret_value().strip():
-        raise ValueError("LANGSMITH_API_KEY is required when tracing is enabled")
-    return Client(api_key=key.get_secret_value(), hide_inputs=True, hide_outputs=True)
+    if not settings.langsmith_tracing:
+        if settings.langsmith_required:
+            raise ValueError("Required tracing must be enabled")
+        return None
+    try:
+        key = settings.langsmith_api_key
+        if not key or not key.get_secret_value().strip():
+            raise ValueError("LANGSMITH_API_KEY is required when tracing is enabled")
+        return Client(
+            api_key=key.get_secret_value(), hide_inputs=True, hide_outputs=True
+        )
+    except Exception:
+        if settings.langsmith_required:
+            raise
+        logger.warning("Optional tracing unavailable")
+        return None
+
+
+def close_tracing(client: Client) -> None:
+    try:
+        client.close()
+    except Exception:
+        logger.warning("Trace client shutdown failed")
 
 
 @contextmanager
-def trace_run(name: str) -> Iterator[RunnableConfig]:
+def trace_run(name: str, client: Client | None = None) -> Iterator[RunnableConfig]:
     settings = get_settings()
     config: RunnableConfig = {
         "run_name": name,
@@ -38,9 +58,9 @@ def trace_run(name: str) -> Iterator[RunnableConfig]:
         try:
             stack.enter_context(
                 tracing_context(
-                    enabled=settings.langsmith_tracing,
+                    enabled=client is not None,
                     project_name=settings.langsmith_project,
-                    client=_client() if settings.langsmith_tracing else None,
+                    client=client,
                 )
             )
         except Exception:
@@ -55,22 +75,3 @@ def trace_run(name: str) -> Iterator[RunnableConfig]:
             stack.close()
         except Exception:
             logger.warning("Trace cleanup failed")
-
-
-logger = logging.getLogger(__name__)
-
-
-def prepare_tracing() -> None:
-    settings = get_settings()
-    if settings.langsmith_required:
-        if not settings.langsmith_tracing:
-            raise ValueError("Required tracing must be enabled")
-        _client()
-
-
-def close_tracing() -> None:
-    if (client := _client.detach()) is not None:
-        try:
-            client.close()
-        except Exception:
-            logger.warning("Trace client shutdown failed")

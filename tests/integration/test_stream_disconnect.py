@@ -7,9 +7,9 @@ import httpx
 import uvicorn
 from langchain_core.runnables import RunnableLambda
 
+from supportpilot_ai.api.dependencies import get_chat_chain, get_chat_fallback
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.chat import get_chat_chain, get_chat_fallback
 
 
 def test_client_closes_after_first_event(monkeypatch):
@@ -38,7 +38,7 @@ def test_client_closes_after_first_event(monkeypatch):
                 uvicorn.Config(
                     app,
                     log_level="error",
-                    lifespan="off",
+                    lifespan="on",
                     ws="none",
                     timeout_graceful_shutdown=2,
                 )

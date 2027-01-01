@@ -2,11 +2,12 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableLambda
+from pydantic import SecretStr
 
+from supportpilot_ai.api.dependencies import get_classification_chain
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.tracing import request_id, trace_run
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.ticket_classification import get_classification_chain
 
 
 def test_metadata_is_scoped_to_server_request(monkeypatch):
@@ -35,11 +36,13 @@ def test_metadata_is_scoped_to_server_request(monkeypatch):
 
 def test_tracing_opt_in(monkeypatch):
     monkeypatch.setattr(get_settings(), "langsmith_tracing", True)
+    monkeypatch.setattr(get_settings(), "langsmith_api_key", SecretStr("offline"))
     with (
-        patch("supportpilot_ai.core.tracing._client") as client,
+        patch("supportpilot_ai.core.tracing.Client") as client,
         patch("supportpilot_ai.core.tracing.tracing_context") as context,
+        TestClient(create_app()) as api,
     ):
-        with trace_run("example") as config:
+        with trace_run("example", api.app.state.runtime.tracing) as config:
             assert config["run_name"] == "example"
         assert context.call_args.kwargs["client"] == client.return_value
         assert context.call_args.kwargs["enabled"] is True
@@ -49,9 +52,14 @@ def test_optional_trace_failure_preserves_result_and_errors(monkeypatch, caplog)
     import pytest
 
     monkeypatch.setattr(get_settings(), "langsmith_tracing", True)
-    with patch(
-        "supportpilot_ai.core.tracing._client", side_effect=RuntimeError("private")
+    monkeypatch.setattr(get_settings(), "langsmith_api_key", SecretStr("offline"))
+    with (
+        patch(
+            "supportpilot_ai.core.tracing.Client", side_effect=RuntimeError("private")
+        ),
+        TestClient(create_app()) as api,
     ):
+        assert api.app.state.runtime.tracing is None
         with trace_run("success") as config:
             assert config["metadata"]["request_id"]
         with pytest.raises(KeyError), trace_run("failure"):

@@ -14,22 +14,20 @@ from supportpilot_ai.api.v1 import api_router
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.database import build_engine
 from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.core.redis import close_redis
-from supportpilot_ai.core.tracing import close_tracing, prepare_tracing
-from supportpilot_ai.runtime import close_ai, prepare_ai
+from supportpilot_ai.runtime import create_runtime
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with AsyncExitStack() as stack:
-        stack.push_async_callback(close_redis)
-        stack.callback(close_tracing)
-        prepare_tracing()
-        stack.push_async_callback(close_ai)
         app.state.engine = engine = build_engine()
         stack.push_async_callback(engine.dispose)
-        app.state.ai_prepared = prepare_ai()
-        yield
+        async with create_runtime() as runtime:
+            app.state.runtime = runtime
+            try:
+                yield
+            finally:
+                del app.state.runtime
 
 
 def create_app() -> FastAPI:

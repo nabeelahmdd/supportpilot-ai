@@ -7,10 +7,10 @@ from typing import cast
 from uuid import uuid4
 
 from anyio import CapacityLimiter, WouldBlock
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.redis import get_redis
 
 logger = logging.getLogger(__name__)
 
@@ -40,14 +40,13 @@ class LeaseExpired(Exception):
 
 @asynccontextmanager
 async def _shared_slot(
-    operation: str, limit: int, lifetime: float
+    operation: str, limit: int, lifetime: float, client: Redis | None
 ) -> AsyncIterator[None]:
     settings = get_settings()
 
     if not limit:
         yield
         return
-    client = get_redis()
     if client is None:
         raise CapacityExceeded("redis")
     key = f"supportpilot:{settings.app_env}:{operation}:leases"
@@ -83,14 +82,18 @@ async def _shared_slot(
 
 @asynccontextmanager
 async def admission_slot(
-    slots: CapacityLimiter, operation: str, limit: int, lifetime: float
+    slots: CapacityLimiter,
+    operation: str,
+    limit: int,
+    lifetime: float,
+    client: Redis | None,
 ) -> AsyncIterator[None]:
     try:
         slots.acquire_nowait()
     except WouldBlock as exc:
         raise CapacityExceeded("worker") from exc
     try:
-        async with _shared_slot(operation, limit, lifetime):
+        async with _shared_slot(operation, limit, lifetime, client):
             yield
     finally:
         slots.release()

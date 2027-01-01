@@ -8,7 +8,7 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.redis import close_redis, get_redis
+from supportpilot_ai.core.redis import build_redis
 from supportpilot_ai.modules.llm.breaker import (
     CircuitOpen,
     protect_primary,
@@ -26,7 +26,7 @@ def test_only_one_recovery_probe(monkeypatch):
     key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
 
     async def scenario():
-        client = get_redis()
+        client = build_redis()
         calls = 0
         release = asyncio.Event()
 
@@ -38,7 +38,7 @@ def test_only_one_recovery_probe(monkeypatch):
             await release.wait()
             return "ok"
 
-        chain = protect_primary(RunnableLambda(model))
+        chain = protect_primary(RunnableLambda(model), client=client)
         try:
             with pytest.raises(ModelTimeoutError):
                 await chain.ainvoke("open")
@@ -61,7 +61,7 @@ def test_only_one_recovery_probe(monkeypatch):
         finally:
             release.set()
             await client.delete(key)
-            await close_redis()
+            await client.aclose()
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=10))
 
@@ -79,12 +79,12 @@ def test_provider_prefix_isolates_breaker_state(monkeypatch):
     second = prefix + "google_genai:shared-name"
 
     async def scenario():
-        client = get_redis()
+        client = build_redis()
         try:
             await client.hset(
                 first, mapping={"generation": "open", "until": 9999999999}
             )
-            chain = protect_primary(RunnableLambda(lambda query: "ok"))
+            chain = protect_primary(RunnableLambda(lambda query: "ok"), client=client)
             with pytest.raises(CircuitOpen):
                 await chain.ainvoke("same model suffix")
             monkeypatch.setattr(settings, "llm_model", "google_genai:shared-name")
@@ -93,7 +93,7 @@ def test_provider_prefix_isolates_breaker_state(monkeypatch):
             assert await client.hget(first, "generation") == "open"
         finally:
             await client.delete(first, second)
-            await close_redis()
+            await client.aclose()
 
     asyncio.run(scenario())
 
@@ -116,8 +116,8 @@ def test_deadline_failure_opens_circuit(monkeypatch):
         await asyncio.sleep(2)
 
     async def scenario():
-        client = get_redis()
-        chain = protect_primary(RunnableLambda(slow))
+        client = build_redis()
+        chain = protect_primary(RunnableLambda(slow), client=client)
         try:
             with pytest.raises(LLMTimeoutError):
                 await execute_chain(chain, "query")
@@ -125,6 +125,6 @@ def test_deadline_failure_opens_circuit(monkeypatch):
                 await chain.ainvoke("next")
         finally:
             await client.delete(key)
-            await close_redis()
+            await client.aclose()
 
     asyncio.run(scenario())

@@ -19,10 +19,9 @@ from langchain_core.exceptions import (
 from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
+from supportpilot_ai.api.dependencies import get_classification_chain
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.llm import get_fallback_model, get_model
-from supportpilot_ai.modules.ticket_classification import get_classification_chain
 
 PATH = "/api/v1/tickets/classify"
 CASES = json.loads(
@@ -37,11 +36,6 @@ def offline(monkeypatch):
     monkeypatch.setattr(settings, "llm_model", "google_genai:gemini-3.1-flash-lite")
     monkeypatch.setattr(settings, "llm_fallback_model", None)
     monkeypatch.setattr(settings, "llm_provider_timeout_seconds", 10)
-    for cached in (get_model, get_fallback_model, get_classification_chain):
-        cached.cache_clear()
-    yield
-    for cached in (get_model, get_fallback_model, get_classification_chain):
-        cached.cache_clear()
 
 
 @pytest.mark.parametrize("case", CASES)

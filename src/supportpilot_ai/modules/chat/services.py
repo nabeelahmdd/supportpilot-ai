@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from langchain_core.runnables import Runnable
+from langsmith import Client
 
 from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
@@ -16,14 +17,18 @@ type TextChain = Runnable[dict[str, object], str]
 
 @asynccontextmanager
 async def stream_chat(
-    query: str, chain: TextChain, fallback: TextChain | None = None
+    query: str,
+    chain: TextChain,
+    fallback: TextChain | None = None,
+    *,
+    tracing: Client | None = None,
 ) -> AsyncIterator[AsyncIterator[str]]:
     settings = get_settings()
 
     async def generate(emit: Emit) -> None:
         emitted = False
         loop = asyncio.get_running_loop()
-        async with execution_scope("support_chat") as config:
+        async with execution_scope("support_chat", tracing) as config:
 
             async def attempt(model: TextChain) -> None:
                 nonlocal emitted

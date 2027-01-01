@@ -90,8 +90,7 @@ def test_slow_breaker_write_preserves_success(monkeypatch):
 
     redis = AsyncMock()
     redis.eval.side_effect = evaluate
-    monkeypatch.setattr("supportpilot_ai.modules.llm.breaker.get_redis", lambda: redis)
     monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.4)
-    chain = protect_primary(RunnableLambda(lambda _: "ok"))
+    chain = protect_primary(RunnableLambda(lambda _: "ok"), client=redis)
     assert asyncio.run(execute_chain(chain, "query")) == "ok"
     assert redis.eval.await_count == 2

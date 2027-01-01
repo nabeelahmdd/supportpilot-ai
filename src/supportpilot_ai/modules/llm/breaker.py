@@ -7,10 +7,10 @@ from uuid import uuid4
 
 from langchain_core.exceptions import ModelConnectionError, ModelTimeoutError
 from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.redis import get_redis
 from supportpilot_ai.modules.llm.budget import primary_seconds, remaining
 from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 
@@ -63,6 +63,7 @@ def protect_primary[Input, Output](
     model: Runnable[Input, Output],
     *,
     has_fallback: bool = False,
+    client: Redis | None = None,
 ) -> Runnable[Input, Output]:
     retrying = with_retry(model)
 
@@ -76,7 +77,6 @@ def protect_primary[Input, Output](
             raise ModelTimeoutError("Primary deadline reached") from exc
 
     async def invoke(payload: Input, config: RunnableConfig) -> Output:
-        client = get_redis()
         if client is None:
             return await attempt(retrying, payload, config)
         settings = get_settings()

@@ -1,57 +1,99 @@
-import time
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock, patch
 
-from supportpilot_ai.modules.llm import get_model
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.runnables import RunnableLambda
+
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.main import create_app
+from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
+from supportpilot_ai.runtime import create_runtime
+
+PATH = "/api/v1/tickets/classify"
 
 
-def test_concurrent_first_requests_construct_one_client(monkeypatch):
-    start = Barrier(4)
+def test_concurrent_requests_and_overlapping_lifespans(monkeypatch):
+    monkeypatch.setattr(get_settings(), "ai_required", True)
 
-    def build(_):
-        time.sleep(0.05)
-        return object()
+    def model():
+        provider = Mock()
+        provider.root_async_client.close = AsyncMock()
 
-    factory = Mock(side_effect=build)
-    monkeypatch.setattr("supportpilot_ai.modules.llm.model._build_model", factory)
+        async def infer(_):
+            assert not provider.root_async_client.close.called
+            return {"category": "order"}
 
-    def first_request(_):
-        start.wait(timeout=3)
-        return get_model()
+        provider.with_structured_output.return_value = RunnableLambda(infer)
+        return provider
 
-    get_model.cache_clear()
-    try:
+    a, b = model(), model()
+    redis_a, redis_b = AsyncMock(), AsyncMock()
+    for redis in (redis_a, redis_b):
+        redis.eval.return_value = "token"
+    trace_a, trace_b = Mock(), Mock()
+    first = create_app()
+    second = create_app()
+    with (
+        patch(
+            "supportpilot_ai.runtime.build_primary_model", side_effect=[a, b]
+        ) as build,
+        patch("supportpilot_ai.runtime.build_redis", side_effect=[redis_a, redis_b]),
+        patch(
+            "supportpilot_ai.runtime.build_tracing_client",
+            side_effect=[trace_a, trace_b],
+        ),
+        patch("supportpilot_ai.core.tracing.tracing_context"),
+        TestClient(first) as client,
+    ):
+        assert build.call_count == 1
+
+        def classify(_):
+            return client.post(PATH, json={"query": "Order?"}).json()
+
         with ThreadPoolExecutor(max_workers=4) as pool:
-            models = list(pool.map(first_request, range(4)))
-        assert factory.call_count == 1
-        assert all(model is models[0] for model in models)
-    finally:
-        get_model.cache_clear()
+            assert list(pool.map(classify, range(4))) == [{"category": "order"}] * 4
+        assert build.call_count == 1
+        with TestClient(second):
+            assert first.state.runtime.ai is not second.state.runtime.ai
+        b.root_async_client.close.assert_awaited_once()
+        redis_b.aclose.assert_awaited_once()
+        trace_b.close.assert_called_once()
+        redis_a.aclose.assert_not_awaited()
+        trace_a.close.assert_not_called()
+        assert classify(None) == {"category": "order"}
+        assert build.call_count == 2
+    a.root_async_client.close.assert_awaited_once()
+    redis_a.aclose.assert_awaited_once()
+    trace_a.close.assert_called_once()
+    assert not hasattr(first.state, "runtime")
 
 
-def test_failed_startup_closes_primary(monkeypatch):
-    from unittest.mock import AsyncMock
-
-    import pytest
-    from fastapi.testclient import TestClient
-
-    from supportpilot_ai.core.config import get_settings
-    from supportpilot_ai.main import create_app
-    from supportpilot_ai.modules.llm import get_fallback_model
-    from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
-
+@pytest.mark.parametrize("required", [True, False])
+def test_partial_startup_releases_primary(monkeypatch, required):
     settings = get_settings()
-    monkeypatch.setattr(settings, "ai_required", True)
+    monkeypatch.setattr(settings, "ai_required", required)
     monkeypatch.setattr(settings, "llm_fallback_model", settings.llm_model)
     primary = Mock()
     primary.root_async_client.close = AsyncMock()
-    get_model.cache_clear()
-    get_fallback_model.cache_clear()
-    monkeypatch.setattr(
-        "supportpilot_ai.modules.llm.model._build_model", Mock(return_value=primary)
-    )
-    with pytest.raises(LLMConfigurationError), TestClient(create_app()):
-        pytest.fail("invalid fallback accepted")
+    with patch("supportpilot_ai.runtime.build_primary_model", return_value=primary):
+        if required:
+            with pytest.raises(LLMConfigurationError), TestClient(create_app()):
+                pytest.fail("invalid fallback accepted")
+        else:
+            with TestClient(create_app()) as client:
+                primary.root_async_client.close.assert_awaited_once()
+                assert client.get("/api/v1/health").status_code == 200
+                response = client.post(PATH, json={"query": "hello"})
+                assert response.json()["error"]["code"] == "llm_configuration_error"
     primary.root_async_client.close.assert_awaited_once()
-    assert get_model.cache_info().currsize == 0
+
+
+def test_cli_requires_model_even_in_development():
+    async def scenario():
+        async with create_runtime(require_ai=True):
+            pytest.fail("missing model key accepted")
+
+    with pytest.raises(LLMConfigurationError):
+        asyncio.run(scenario())

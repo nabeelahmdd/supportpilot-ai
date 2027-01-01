@@ -38,13 +38,13 @@ def test_required_dependencies_gate_traffic_without_inference(monkeypatch):
     monkeypatch.setattr(settings, "stream_global_limit", 1)
     with (
         patch("supportpilot_ai.api.health.ping_database", AsyncMock()),
-        patch("supportpilot_ai.api.health.get_redis") as redis,
+        patch("supportpilot_ai.runtime.build_redis", return_value=AsyncMock()) as redis,
         TestClient(create_app()) as client,
     ):
-        redis.return_value = None
+        redis.return_value.ping.return_value = False
         assert client.get("/api/v1/ready").status_code == 503
         assert client.get("/api/v1/health").status_code == 200
-        redis.return_value = AsyncMock()
+        redis.return_value.ping.return_value = True
         assert client.get("/api/v1/ready").status_code == 200
         monkeypatch.setattr(settings, "ai_required", True)
         assert client.get("/api/v1/ready").status_code == 503

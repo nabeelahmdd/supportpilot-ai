@@ -1,7 +1,6 @@
 import pytest
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.redis import get_redis
 
 
 @pytest.fixture(autouse=True)
@@ -11,6 +10,9 @@ def isolate_ai_settings(monkeypatch):
     monkeypatch.setattr(settings, "redis_url", None)
     monkeypatch.setattr(settings, "stream_global_limit", 0)
     monkeypatch.setattr(settings, "llm_fallback_model", None)
-    get_redis.cache_clear()
-    yield
-    get_redis.cache_clear()
+    monkeypatch.setattr(settings, "ai_required", False)
+    monkeypatch.setattr(settings, "app_env", "test")
+    monkeypatch.setattr(settings, "classification_global_limit", 0)
+    monkeypatch.setattr(settings, "langsmith_required", False)
+    monkeypatch.setattr(settings, "google_api_key", None)
+    monkeypatch.setattr(settings, "openai_api_key", None)
