@@ -9,8 +9,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import supportpilot_ai.models  # noqa: F401
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.db_base import Base
+from supportpilot_ai.core import get_settings
+from supportpilot_ai.infrastructure import Base
 
 config = context.config
 

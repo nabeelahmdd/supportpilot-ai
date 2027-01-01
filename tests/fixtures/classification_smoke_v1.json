@@ -1,0 +1,14 @@
+[
+  {
+    "ticket": "Where is order 123?",
+    "expected": "order"
+  },
+  {
+    "ticket": "How long do I have to return an item?",
+    "expected": "policy"
+  },
+  {
+    "ticket": "Please connect me to a person.",
+    "expected": "escalation"
+  }
+]

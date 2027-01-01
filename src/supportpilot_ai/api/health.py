@@ -1,9 +1,12 @@
 import asyncio
 import logging
+from collections.abc import Awaitable
+from typing import cast
 
 from fastapi import APIRouter, HTTPException, Request
 
-from supportpilot_ai.core.database import ping_database
+from supportpilot_ai.core import get_settings
+from supportpilot_ai.infrastructure import ping_database
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["system"])
@@ -22,4 +25,20 @@ async def ready(request: Request) -> dict[str, str]:
     except Exception as exc:
         logger.warning("Database probe failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Database unavailable") from None
+    settings = get_settings()
+    if settings.require_models and request.app.state.runtime.ai is None:
+        raise HTTPException(status_code=503, detail="AI unavailable")
+    if (
+        settings.classification_global_limit
+        or settings.stream_global_limit
+        or (settings.redis_url and not (settings.llm_fallback_model or "").strip())
+    ):
+        try:
+            async with asyncio.timeout(0.5):
+                client = request.app.state.runtime.redis
+                if client is None or not await cast(Awaitable[bool], client.ping()):
+                    raise ConnectionError
+        except Exception as exc:
+            logger.warning("Redis probe failed: %s", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="Redis unavailable") from None
     return {"status": "ready"}

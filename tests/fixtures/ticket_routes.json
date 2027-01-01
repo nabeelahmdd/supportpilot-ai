@@ -17,11 +17,19 @@
   {
     "ticket": "Can you help?",
     "reply": "{\"category\":\"refund\"}",
-    "expected": "escalation"
+    "expected": "escalation",
+    "invalid_output": true
   },
   {
     "ticket": "I need help.",
     "reply": "not JSON",
-    "expected": "escalation"
+    "expected": "escalation",
+    "invalid_output": true
+  },
+  {
+    "ticket": "Check my delivery",
+    "reply": "{\"category\":\"order\",\"action\":\"ship\"}",
+    "expected": "escalation",
+    "invalid_output": true
   }
 ]
