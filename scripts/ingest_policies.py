@@ -1,11 +1,15 @@
-"""Replay approved synthetic policy revisions without network access."""
+"""Replay approved synthetic policy revisions against PostgreSQL."""
 
+import asyncio
 import json
-import sqlite3
-from contextlib import closing
 from pathlib import Path
 
-from supportpilot_ai.modules.ingestion import MAX_BYTES, FixtureCatalog
+from supportpilot_ai.infrastructure import build_engine
+from supportpilot_ai.modules.ingestion import (
+    MAX_BYTES,
+    IngestionService,
+    RevisionRepository,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests/fixtures/policies"
 # Tenant and source are assigned here. File contents cannot select a tenant.
@@ -18,16 +22,18 @@ MANIFEST = (
 )
 
 
-def main() -> None:
-    with closing(sqlite3.connect(":memory:")) as db:
-        catalog = FixtureCatalog(db)
+async def main() -> None:
+    engine = build_engine()
+    try:
+        repository = RevisionRepository(engine)
+        service = IngestionService(repository)
         for tenant, source, filename in MANIFEST:
             with (FIXTURES / filename).open("rb") as file:
                 data = file.read(MAX_BYTES + 1)
-            revision = catalog.ingest(
+            revision = await service.ingest(
                 tenant_id=tenant, source_id=source, data=data, mime="text/plain"
             )
-            latest = catalog.latest(tenant_id=tenant, source_id=source)
+            latest = await repository.latest(tenant_id=tenant, source_id=source)
             if latest is None:
                 raise RuntimeError("Missing revision after ingestion")
             print(
@@ -44,6 +50,9 @@ def main() -> None:
                 )
             )
 
+    finally:
+        await engine.dispose()
+
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
