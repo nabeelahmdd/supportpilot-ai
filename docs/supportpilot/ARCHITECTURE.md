@@ -2,7 +2,7 @@
 
 ## Running today
 
-React calls FastAPI through the Vite /api proxy. GET /api/v1/health checks process liveness without touching PostgreSQL. GET /api/v1/ready probes PostgreSQL with a two-second timeout and returns a generic 503 on failure. Each FastAPI process owns one async engine and disposes it on shutdown. A request ID correlates normal responses and handled failures.
+React calls FastAPI through the Vite /api proxy. GET /api/v1/health checks process liveness without touching PostgreSQL. GET /api/v1/ready probes PostgreSQL with a two-second timeout and returns a generic 503 on failure. Readiness also checks required model initialization and pings Redis when shared limits are enabled or the breaker has no fallback. No inference runs during probes. Each FastAPI process owns one async engine and disposes it on shutdown. A request ID correlates normal responses and handled failures.
 
 | Path | Responsibility |
 |---|---|
@@ -34,3 +34,4 @@ Follow [EngiPilot's ownership decision](https://github.com/nabeelahmdd/engipilot
 5. Record retrieval quality, p95 latency, model cost and database pool usage under a documented load. Compare against a baseline before choosing caching, indexes or pool sizes.
 
 This is a development foundation. Authentication, production secret handling, tenant isolation, audit events, deployment controls and load measurements remain open.
+

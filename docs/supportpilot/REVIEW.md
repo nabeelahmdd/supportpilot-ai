@@ -18,16 +18,16 @@ LLM_FALLBACK_MODEL=google_genai:gemini-3.1-flash-lite
 
 Swap the two names to reverse the order. Clear `LLM_FALLBACK_MODEL` to disable fallback. Restart all workers after changing models or rotating credentials. Use models that support JSON Schema classification. The [provider configuration](../../src/supportpilot_ai/modules/llm/providers.py) checks the provider and credentials locally. Availability and account permissions require a live call.
 
-Each worker constructs configured clients on first use. A missing fallback key or duplicate model fails configuration before inference. Redis keys include the environment, feature and provider-qualified primary name. Switching providers isolates their circuit states even for identical model names.
+By default each development worker builds clients once on first use. AI_REQUIRED=true or APP_ENV=production (also prod) builds both chains at startup. Invalid local configuration stops startup. Shutdown clears cached chains and closes worker-owned clients. A missing fallback key or duplicate model fails configuration before inference. Redis keys include the environment, feature and provider-qualified primary name. Switching providers isolates their circuit states even for identical model names.
 
 ## Request processing
 
 1. [HTTP router](../../src/supportpilot_ai/api/v1/routers/tickets.py) and [schema](../../src/supportpilot_ai/modules/ticket_classification/schemas.py). Pydantic rejects empty queries and unexpected fields. FastAPI can resolve dependencies before body validation. The guarantee is zero model invocations for invalid requests.
 2. [Dependencies](../../src/supportpilot_ai/modules/ticket_classification/dependencies.py) and [model](../../src/supportpilot_ai/modules/llm/model.py). A worker reuses model clients and the compiled chain. Every request supplies a new payload. Restart workers after configuration changes.
 3. [Service](../../src/supportpilot_ai/modules/ticket_classification/services.py) and [chain](../../src/supportpilot_ai/modules/ticket_classification/chain.py). LangChain formats the prompt and validates the model result. The API routes malformed output to escalation and logs a distinct event. A valid but wrong category still passes schema validation.
-4. [Execution](../../src/supportpilot_ai/modules/llm/execution.py) and [retry](../../src/supportpilot_ai/modules/llm/resilience.py). Each model defaults to a 10-second provider timeout and one SDK attempt. A transient error allows one LangChain retry after 250–750 ms. A single retry uses only the first backoff interval. Optional LLM_FALLBACK_MODEL gets one attempt using the same schema. Three full 10-second calls plus backoff cannot fit in 30 seconds. The overall deadline wins and cancellation does not guarantee the remote server stops billing.
+4. [Execution](../../src/supportpilot_ai/modules/llm/execution.py) and [retry](../../src/supportpilot_ai/modules/llm/resilience.py). Each model defaults to a 10-second provider timeout and one SDK attempt. A transient error allows one LangChain retry after 250–750 ms. A single retry uses only the first backoff interval. Optional LLM_FALLBACK_MODEL gets one attempt using the same schema. After Redis admission the primary gets the remaining time minus a cleanup margin (up to 250 ms or 10%, whichever is smaller) and a fallback reserve when enabled (up to one provider timeout or 40%, whichever is smaller). With 30 seconds remaining and a 10-second provider timeout, the primary and its retry share 19.75 seconds. Fallback may use all time left. The overall deadline wins and cancellation does not guarantee the remote server stops billing.
 5. [Redis breaker](../../src/supportpilot_ai/modules/llm/breaker.py). With REDIS_URL set, five consecutive exhausted transient failures open the classification primary for 30 seconds. The next worker takes a probe lease and calls the primary once. Other requests use fallback or get 503. Generation tokens reject stale completions. Failure to read Redis skips the primary. Failure to write logs a warning. A second model sharing the same account may share its quota outage.
-6. [Tracing](../../src/supportpilot_ai/core/tracing.py). The middleware creates a request ID. ContextVar carries it into execution and resets it afterward. The server supplies a single demo tenant ID. Use authenticated membership before supporting multiple tenants. Tracing is off by default. Set LANGSMITH_TRACING=true, LANGSMITH_API_KEY and LANGSMITH_PROJECT together for synthetic data. Inputs and outputs are hidden, but errors and metadata may still contain sensitive details.
+6. [Tracing](../../src/supportpilot_ai/core/tracing.py). The middleware creates a request ID. ContextVar carries it into execution and resets it afterward. The server supplies a single demo tenant ID. Use authenticated membership before supporting multiple tenants. Tracing is off by default. Set LANGSMITH_TRACING=true, LANGSMITH_API_KEY and LANGSMITH_PROJECT together for synthetic data. Optional client setup failures disable tracing for the call. LANGSMITH_REQUIRED=true requires tracing and local client initialization at startup. This does not verify remote ingestion. Inputs and outputs are hidden, but errors and metadata may still contain sensitive details.
 7. [Chat](../../src/supportpilot_ai/api/v1/routers/chat.py). POST /api/v1/chat/stream uses a separate text chain. Each token event contains a text chunk, which can span several tokens. Expect exactly one done or handled error event on a connected stream. A timeout after headers cannot change HTTP 200 to 504. Never replay partial text. Chat shares the execution deadline and tracing. It can switch to the configured fallback once before the first nonempty text. Classification retries and its circuit breaker do not apply to chat.
 
 ## Streaming controls
@@ -62,11 +62,11 @@ uv run --locked ruff format --check .
 uv run --locked mypy src scripts/evaluate_classification.py
 uv run --locked pytest -q tests/unit
 docker compose up -d redis
-TEST_REDIS_URL=redis://127.0.0.1:6379/15 uv run --locked pytest -q tests/integration/test_breaker.py tests/integration/test_stream_admission.py
+TEST_REDIS_URL=redis://127.0.0.1:6379/15 uv run --locked pytest -q tests/integration
 uv run --locked pytest -q tests/integration/test_stream_disconnect.py
 ```
 
-Redis integration tests use isolated keys and skip when TEST_REDIS_URL is unset. To enable the breaker in the application set REDIS_URL=redis://127.0.0.1:6379/0 separately.
+CI provides a dedicated Redis service. Local Redis integration tests use isolated keys and skip when TEST_REDIS_URL is unset. To enable the breaker in the application set REDIS_URL=redis://127.0.0.1:6379/0 separately.
 
 ## Optional live evaluation
 
@@ -85,3 +85,9 @@ curl -N http://127.0.0.1:8000/api/v1/chat/stream \
   -H 'Content-Type: application/json' \
   -d '{"query":"What information should I have ready for customer support?"}'
 ```
+
+## Classification capacity and output limits
+
+CLASSIFICATION_WORKER_LIMIT defaults to 16 concurrent API calls per worker. CLASSIFICATION_GLOBAL_LIMIT defaults to zero, which disables shared admission. Configure the same positive limit, APP_ENV and REDIS_URL across replicas to share a pool. Classification and chat have separate pools. Saturation returns 503 with classification_capacity before inference. A classifier holds its slot across retries and fallback. A worker crash leaves a lease for at most the chain timeout plus three seconds.
+
+LLM_MAX_OUTPUT_TOKENS defaults to 1024 per model attempt for both routes and providers. A retry or fallback has its own allowance. Set limits using measured output lengths, provider quotas and classification accuracy. Test for truncated structured output before lowering the cap. These settings do not enforce a tenant spending budget.
