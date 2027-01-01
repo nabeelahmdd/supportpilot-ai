@@ -16,7 +16,7 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from langsmith import Client
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.tracing import trace_run
+from supportpilot_ai.infrastructure.observability.tracing import trace_run
 from supportpilot_ai.modules.llm.budget import deadline
 from supportpilot_ai.modules.llm.exceptions import (
     LLMConfigurationError,

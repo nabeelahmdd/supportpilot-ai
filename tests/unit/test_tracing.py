@@ -6,7 +6,7 @@ from pydantic import SecretStr
 
 from supportpilot_ai.api.dependencies import get_classification_chain
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.tracing import request_id, trace_run
+from supportpilot_ai.infrastructure.observability.tracing import request_id, trace_run
 from supportpilot_ai.main import create_app
 
 
@@ -38,8 +38,10 @@ def test_tracing_opt_in(monkeypatch):
     monkeypatch.setattr(get_settings(), "langsmith_tracing", True)
     monkeypatch.setattr(get_settings(), "langsmith_api_key", SecretStr("offline"))
     with (
-        patch("supportpilot_ai.core.tracing.Client") as client,
-        patch("supportpilot_ai.core.tracing.tracing_context") as context,
+        patch("supportpilot_ai.infrastructure.observability.tracing.Client") as client,
+        patch(
+            "supportpilot_ai.infrastructure.observability.tracing.tracing_context"
+        ) as context,
         TestClient(create_app()) as api,
     ):
         with trace_run("example", api.app.state.runtime.tracing) as config:
@@ -55,7 +57,8 @@ def test_optional_trace_failure_preserves_result_and_errors(monkeypatch, caplog)
     monkeypatch.setattr(get_settings(), "langsmith_api_key", SecretStr("offline"))
     with (
         patch(
-            "supportpilot_ai.core.tracing.Client", side_effect=RuntimeError("private")
+            "supportpilot_ai.infrastructure.observability.tracing.Client",
+            side_effect=RuntimeError("private"),
         ),
         TestClient(create_app()) as api,
     ):

@@ -1,6 +1,6 @@
 import asyncio
 
-from supportpilot_ai.core.database import build_engine, ping_database
+from supportpilot_ai.infrastructure.database import build_engine, ping_database
 
 
 async def main() -> None:

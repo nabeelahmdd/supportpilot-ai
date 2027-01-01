@@ -4,16 +4,16 @@ from contextlib import asynccontextmanager
 from anyio import CapacityLimiter
 from redis.asyncio import Redis
 
-from supportpilot_ai.core import stream_metrics as metrics
-from supportpilot_ai.core.admission import (
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.exceptions import ApplicationError, ErrorCode
+from supportpilot_ai.infrastructure.admission import (
     CapacityExceeded,
     admission_slot,
 )
-from supportpilot_ai.core.admission import (
+from supportpilot_ai.infrastructure.admission import (
     LeaseExpired as StreamExpired,
 )
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.exceptions import ApplicationError, ErrorCode
+from supportpilot_ai.infrastructure.observability import metrics
 
 __all__ = ["stream_slot", "StreamCapacityError", "StreamExpired"]
 

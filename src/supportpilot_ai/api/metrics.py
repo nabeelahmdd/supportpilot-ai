@@ -1,7 +1,7 @@
 from fastapi import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from supportpilot_ai.core.stream_metrics import registry
+from supportpilot_ai.infrastructure.observability.metrics import registry
 
 
 def stream_metrics() -> Response:

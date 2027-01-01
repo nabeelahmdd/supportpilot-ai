@@ -44,7 +44,7 @@ def test_concurrent_requests_and_overlapping_lifespans(monkeypatch):
             "supportpilot_ai.runtime.build_tracing_client",
             side_effect=[trace_a, trace_b],
         ),
-        patch("supportpilot_ai.core.tracing.tracing_context"),
+        patch("supportpilot_ai.infrastructure.observability.tracing.tracing_context"),
         TestClient(first) as client,
     ):
         assert build.call_count == 1

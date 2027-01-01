@@ -1,1 +1,1 @@
-"""Shared infrastructure."""
+"""Shared settings and application errors."""

@@ -6,7 +6,7 @@ from typing import cast
 from fastapi import APIRouter, HTTPException, Request
 
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.database import ping_database
+from supportpilot_ai.infrastructure.database import ping_database
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["system"])

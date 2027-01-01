@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from langchain_core.runnables import Runnable
 from langsmith import Client
 
-from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.infrastructure.observability import metrics
 from supportpilot_ai.modules.chat.batching import Emit, batched_stream
 from supportpilot_ai.modules.llm import execution_scope
 from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError

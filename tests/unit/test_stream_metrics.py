@@ -3,7 +3,7 @@ from langchain_core.runnables import RunnableLambda
 
 from supportpilot_ai.api.dependencies import get_chat_chain, get_chat_fallback
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.stream_metrics import registry
+from supportpilot_ai.infrastructure.observability.metrics import registry
 from supportpilot_ai.main import create_app
 
 
