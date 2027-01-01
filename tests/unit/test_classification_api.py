@@ -7,7 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import types
 from google.genai.models import AsyncModels
-from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
+from langchain_core.exceptions import (
+    ModelAuthenticationError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelRefusalError,
+    ModelTimeoutError,
+)
 from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
@@ -76,6 +84,11 @@ def test_invalid_request_never_invokes_model(body):
     [
         (ModelRateLimitError("private"), 503, "llm_rate_limit"),
         (ModelTimeoutError("private"), 504, "llm_timeout"),
+        (ModelAuthenticationError("private"), 500, "llm_configuration_error"),
+        (ModelPermissionDeniedError("private"), 500, "llm_configuration_error"),
+        (ModelNotFoundError("private"), 500, "llm_configuration_error"),
+        (ModelRefusalError("private"), 422, "llm_refusal"),
+        (ModelInvalidRequestError("private"), 502, "llm_invalid_request"),
         (None, 504, "llm_timeout"),
     ],
 )

@@ -4,6 +4,8 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
     LLM_CONFIGURATION_ERROR = "llm_configuration_error"
+    LLM_REFUSAL = "llm_refusal"
+    LLM_INVALID_REQUEST = "llm_invalid_request"
     LLM_TIMEOUT = "llm_timeout"
     LLM_UNAVAILABLE = "llm_unavailable"
     LLM_RATE_LIMIT = "llm_rate_limit"

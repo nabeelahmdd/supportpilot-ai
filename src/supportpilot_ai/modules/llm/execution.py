@@ -2,14 +2,26 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from langchain_core.exceptions import ModelError, ModelRateLimitError, ModelTimeoutError
+from langchain_core.exceptions import (
+    ModelAuthenticationError,
+    ModelError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelRefusalError,
+    ModelTimeoutError,
+)
 from langchain_core.runnables import Runnable, RunnableConfig
 
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.tracing import trace_run
 from supportpilot_ai.modules.llm.budget import deadline
 from supportpilot_ai.modules.llm.exceptions import (
+    LLMConfigurationError,
+    LLMInvalidRequestError,
     LLMRateLimitError,
+    LLMRefusalError,
     LLMTimeoutError,
     LLMUnavailableError,
 )
@@ -41,6 +53,16 @@ async def execution_scope(run_name: str) -> AsyncIterator[RunnableConfig]:
 
     except ModelRateLimitError as exc:
         raise LLMRateLimitError() from exc
+    except (
+        ModelAuthenticationError,
+        ModelPermissionDeniedError,
+        ModelNotFoundError,
+    ) as exc:
+        raise LLMConfigurationError() from exc
+    except ModelRefusalError as exc:
+        raise LLMRefusalError() from exc
+    except ModelInvalidRequestError as exc:
+        raise LLMInvalidRequestError() from exc
     except ModelError as exc:
         raise LLMUnavailableError() from exc
     finally:

@@ -22,3 +22,13 @@ class LLMUnavailableError(ApplicationError):
 class LLMRateLimitError(ApplicationError):
     code = ErrorCode.LLM_RATE_LIMIT
     message = "AI service is temporarily busy."
+
+
+class LLMRefusalError(ApplicationError):
+    code = ErrorCode.LLM_REFUSAL
+    message = "The model declined this request."
+
+
+class LLMInvalidRequestError(ApplicationError):
+    code = ErrorCode.LLM_INVALID_REQUEST
+    message = "The provider rejected the model request."
