@@ -16,7 +16,7 @@ make api
 
 In another terminal in the same directory run `make web`. Open [the console](http://127.0.0.1:5173) and check [API docs](http://127.0.0.1:8000/docs). Stop other services on ports 8000 and 5173 first.
 
-The console checks API liveness. [Readiness](http://127.0.0.1:8000/api/v1/ready) checks PostgreSQL, required AI startup state and Redis when required for admission or primary-only classification. `make check` separately tests PostgreSQL on localhost:5436 and verifies Alembic metadata. There are no application tables yet. Use `make db-down` to stop PostgreSQL without deleting the volume. Health checks work without a .env file. The default Gemini model uses `GOOGLE_API_KEY`. OpenAI models use `OPENAI_API_KEY`. See [provider selection](docs/supportpilot/REVIEW.md#provider-selection) to configure the primary and fallback models. Keep overrides and secrets out of Git.
+The console checks API liveness. [Readiness](http://127.0.0.1:8000/api/v1/ready) checks PostgreSQL, required AI startup state and Redis when required for admission or primary-only classification. `make check` separately tests PostgreSQL on localhost:5436 and verifies Alembic metadata. The [SP-002 PostgreSQL walkthrough](docs/supportpilot/SP-002.md) covers migrations, policy imports and revision history. Use `make db-down` to stop PostgreSQL without deleting the volume. Health checks work without a .env file. The default Gemini model uses `GOOGLE_API_KEY`. OpenAI models use `OPENAI_API_KEY`. See [provider selection](docs/supportpilot/REVIEW.md#provider-selection) to configure the primary and fallback models. Keep overrides and secrets out of Git.
 
 ## Development
 
