@@ -66,3 +66,12 @@ def test_switch_only_before_first_text(monkeypatch, mode):
     else:
         assert calls == []
         assert "started" in text and "llm_timeout" in text
+
+
+def test_chat_builder_accepts_injected_model():
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    from supportpilot_ai.modules.chat.chain import build_chat_chain
+
+    chain = build_chat_chain(FakeListChatModel(responses=["reply"]))
+    assert chain.invoke({"query": "hello"}) == "reply"
