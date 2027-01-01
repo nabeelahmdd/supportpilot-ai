@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     ai_required: bool = False
     llm_model: str = "google_genai:gemini-3.1-flash-lite"
     llm_fallback_model: str | None = None
+    llm_max_output_tokens: int = Field(default=1024, ge=1)
     llm_provider_timeout_seconds: float = Field(default=10, gt=0)
     llm_timeout_seconds: float = Field(default=30, gt=0)
     redis_url: SecretStr | None = None

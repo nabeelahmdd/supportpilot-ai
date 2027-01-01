@@ -27,6 +27,7 @@ def deployment(monkeypatch):
 @pytest.mark.parametrize("primary,secondary", [(OPENAI, GEMINI), (GEMINI, OPENAI)])
 def test_provider_order_and_worker_cache(deployment, primary, secondary):
     deployment.llm_model = primary
+    deployment.llm_max_output_tokens = 512
     deployment.llm_fallback_model = secondary
     first, second = get_model(), get_fallback_model()
     assert first is get_model()
@@ -36,6 +37,8 @@ def test_provider_order_and_worker_cache(deployment, primary, secondary):
     assert google.google_api_key.get_secret_value() == "offline-google"
     assert google.max_retries == 1
     assert google.timeout == 7
+    assert google.max_output_tokens == 512
+    assert openai.max_tokens == 512
     assert openai.openai_api_key.get_secret_value() == "offline-openai"
     assert openai.root_async_client.max_retries == 0
     assert openai.request_timeout == 7
@@ -73,6 +76,7 @@ def test_duplicate_model_is_rejected(deployment):
 @pytest.mark.parametrize("primary", [OPENAI, GEMINI])
 def test_cross_provider_recovery(primary, deployment, monkeypatch):
     deployment.llm_model = primary
+    deployment.llm_max_output_tokens = 512
     deployment.llm_fallback_model = GEMINI if primary == OPENAI else OPENAI
     calls = install_transports(monkeypatch, fail=primary)
     response = classify()
@@ -110,6 +114,9 @@ def install_transports(monkeypatch, *, fail=None, reply='{"category":"order"}'):
     calls = []
 
     async def google_send(self, **kwargs):
+        assert (
+            kwargs["config"].max_output_tokens == get_settings().llm_max_output_tokens
+        )
         calls.append(GEMINI)
         if fail == GEMINI:
             raise ServerError(503, {"error": {"message": "offline", "code": 503}})
@@ -119,6 +126,12 @@ def install_transports(monkeypatch, *, fail=None, reply='{"category":"order"}'):
         )
 
     async def openai_send(request, **kwargs):
+        import json
+
+        assert (
+            json.loads(request.content)["max_completion_tokens"]
+            == get_settings().llm_max_output_tokens
+        )
         calls.append(OPENAI)
         if fail == OPENAI:
             return Response(

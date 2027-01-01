@@ -30,5 +30,6 @@ def _build_model(name: str) -> BaseChatModel:
     return init_chat_model(
         model=name,
         timeout=settings.llm_provider_timeout_seconds,
+        max_tokens=settings.llm_max_output_tokens,
         **provider_options(name, settings),
     )
