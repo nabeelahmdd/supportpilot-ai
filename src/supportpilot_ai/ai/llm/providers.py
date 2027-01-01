@@ -2,8 +2,8 @@
 
 from typing import TypedDict
 
+from supportpilot_ai.ai.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.core.config import Settings
-from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
 
 
 class ProviderOptions(TypedDict):

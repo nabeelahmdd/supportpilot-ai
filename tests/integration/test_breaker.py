@@ -7,12 +7,12 @@ from langchain_core.exceptions import ModelTimeoutError
 from langchain_core.runnables import RunnableLambda
 from pydantic import SecretStr
 
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.infrastructure.redis import build_redis
-from supportpilot_ai.modules.llm.breaker import (
+from supportpilot_ai.ai.llm.breaker import (
     CircuitOpen,
     protect_primary,
 )
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.infrastructure.redis import build_redis
 
 
 def test_only_one_recovery_probe(monkeypatch):
@@ -99,8 +99,8 @@ def test_provider_prefix_isolates_breaker_state(monkeypatch):
 
 
 def test_deadline_failure_opens_circuit(monkeypatch):
-    from supportpilot_ai.modules.llm import execute_chain
-    from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
+    from supportpilot_ai.ai.llm import execute_chain
+    from supportpilot_ai.ai.llm.exceptions import LLMTimeoutError
 
     url = os.getenv("TEST_REDIS_URL")
     if not url:

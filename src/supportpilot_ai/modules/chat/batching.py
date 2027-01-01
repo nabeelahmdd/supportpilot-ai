@@ -4,9 +4,9 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import aclosing, asynccontextmanager, suppress
 
+from supportpilot_ai.ai.llm.exceptions import LLMUnavailableError
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.infrastructure.observability import metrics
-from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError
 
 type Emit = Callable[[str], Awaitable[None]]
 type Item = str | Exception | None

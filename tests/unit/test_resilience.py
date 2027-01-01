@@ -5,9 +5,9 @@ import pytest
 from langchain_core.exceptions import ModelInvalidRequestError, ModelTimeoutError
 from langchain_core.runnables import RunnableLambda
 
-from supportpilot_ai.modules.llm import execute_chain
-from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
-from supportpilot_ai.modules.llm.resilience import with_retry
+from supportpilot_ai.ai.llm import execute_chain
+from supportpilot_ai.ai.llm.exceptions import LLMTimeoutError
+from supportpilot_ai.ai.llm.resilience import with_retry
 
 
 def test_transient_failure_recovers():
@@ -57,9 +57,9 @@ def test_fallback_uses_same_contract_once():
 
 
 def test_slow_primary_leaves_time_for_fallback(monkeypatch):
+    from supportpilot_ai.ai.llm.breaker import protect_primary
+    from supportpilot_ai.ai.llm.budget import deadline
     from supportpilot_ai.core.config import get_settings
-    from supportpilot_ai.modules.llm.breaker import protect_primary
-    from supportpilot_ai.modules.llm.budget import deadline
 
     monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.4)
 
@@ -80,8 +80,8 @@ def test_slow_primary_leaves_time_for_fallback(monkeypatch):
 
 
 def test_slow_breaker_write_preserves_success(monkeypatch):
+    from supportpilot_ai.ai.llm.breaker import protect_primary
     from supportpilot_ai.core.config import get_settings
-    from supportpilot_ai.modules.llm.breaker import protect_primary
 
     async def evaluate(script, *args):
         if "HSETNX" in script:

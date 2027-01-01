@@ -1,11 +1,11 @@
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.modules.llm.exceptions import (
+from supportpilot_ai.ai.llm.exceptions import (
     LLMConfigurationError,
 )
-from supportpilot_ai.modules.llm.providers import provider_options
+from supportpilot_ai.ai.llm.providers import provider_options
+from supportpilot_ai.core.config import get_settings
 
 
 def build_primary_model() -> BaseChatModel:

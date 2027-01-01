@@ -10,9 +10,9 @@ from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from supportpilot_ai.ai.llm.budget import primary_seconds, remaining
+from supportpilot_ai.ai.llm.resilience import TRANSIENT_ERRORS, with_retry
 from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.modules.llm.budget import primary_seconds, remaining
-from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 
 logger = logging.getLogger(__name__)
 

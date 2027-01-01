@@ -5,12 +5,12 @@ from contextlib import asynccontextmanager
 from langchain_core.runnables import Runnable
 from langsmith import Client
 
+from supportpilot_ai.ai.llm import execution_scope
+from supportpilot_ai.ai.llm.exceptions import LLMUnavailableError
+from supportpilot_ai.ai.llm.resilience import TRANSIENT_ERRORS
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.infrastructure.observability import metrics
 from supportpilot_ai.modules.chat.batching import Emit, batched_stream
-from supportpilot_ai.modules.llm import execution_scope
-from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError
-from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS
 
 type TextChain = Runnable[dict[str, object], str]
 

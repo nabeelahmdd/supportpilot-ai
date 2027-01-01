@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableLambda
 
+from supportpilot_ai.ai.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.runtime import create_runtime
 
 PATH = "/api/v1/tickets/classify"

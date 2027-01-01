@@ -15,10 +15,8 @@ from langchain_core.exceptions import (
 from langchain_core.runnables import Runnable, RunnableConfig
 from langsmith import Client
 
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.infrastructure.observability.tracing import trace_run
-from supportpilot_ai.modules.llm.budget import deadline
-from supportpilot_ai.modules.llm.exceptions import (
+from supportpilot_ai.ai.llm.budget import deadline
+from supportpilot_ai.ai.llm.exceptions import (
     LLMConfigurationError,
     LLMInvalidRequestError,
     LLMRateLimitError,
@@ -26,6 +24,8 @@ from supportpilot_ai.modules.llm.exceptions import (
     LLMTimeoutError,
     LLMUnavailableError,
 )
+from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.infrastructure.observability.tracing import trace_run
 
 
 async def execute_chain[Input, Output](

@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from supportpilot_ai.ai.llm import build_fallback_model, build_primary_model
+from supportpilot_ai.ai.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
-from supportpilot_ai.modules.llm import build_fallback_model, build_primary_model
-from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
 
 OPENAI = "openai:gpt-4.1-mini"
 GEMINI = "google_genai:gemini-3.1-flash-lite"
@@ -173,7 +173,7 @@ def install_transports(monkeypatch, *, fail=None, reply='{"category":"order"}'):
         )
 
     monkeypatch.setattr(AsyncModels, "generate_content", google_send)
-    from supportpilot_ai.modules.llm import model as model_module
+    from supportpilot_ai.ai.llm import factory as model_module
 
     build = model_module._build_model
 

@@ -56,8 +56,8 @@ def test_deadline_while_waiting_for_queue_space(monkeypatch):
     import pytest
     from langchain_core.runnables import RunnableLambda
 
+    from supportpilot_ai.ai.llm.exceptions import LLMTimeoutError
     from supportpilot_ai.modules.chat import stream_chat
-    from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
 
     monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.1)
 
@@ -83,7 +83,7 @@ def test_deadline_while_waiting_for_queue_space(monkeypatch):
 def test_cancelled_source_wakes_consumer_after_pending_text():
     import pytest
 
-    from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError
+    from supportpilot_ai.ai.llm.exceptions import LLMUnavailableError
 
     async def source(emit):
         await emit("partial")

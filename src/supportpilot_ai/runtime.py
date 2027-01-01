@@ -10,6 +10,8 @@ from langchain_core.runnables import Runnable
 from langsmith import Client
 from redis.asyncio import Redis
 
+from supportpilot_ai.ai.llm import build_fallback_model, build_primary_model
+from supportpilot_ai.ai.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.infrastructure.observability.tracing import (
     build_tracing_client,
@@ -17,8 +19,6 @@ from supportpilot_ai.infrastructure.observability.tracing import (
 )
 from supportpilot_ai.infrastructure.redis import build_redis
 from supportpilot_ai.modules.chat.chain import build_chat_chain
-from supportpilot_ai.modules.llm import build_fallback_model, build_primary_model
-from supportpilot_ai.modules.llm.exceptions import LLMConfigurationError
 from supportpilot_ai.modules.ticket_classification.chain import (
     build_classification_chain,
 )
