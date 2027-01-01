@@ -47,3 +47,11 @@ Use public package exports when calling another feature or shared capability. Wi
 Features choose the breaker operation name. Use stable server-defined names so Redis keys remain consistent across deployments. Classification admission runs once in the shared service, covering retries and fallback for both HTTP and evaluation. Chat admission stays around the SSE response so its lease covers socket writes.
 
 Run `uv run pytest -q tests/unit/test_architecture.py` to check static imports. This check does not inspect dynamic imports.
+
+## Monthly token quota policy
+
+[Quota policy](../../src/supportpilot_ai/modules/quotas/policy.py) evaluates a trusted tenant ID, subscription, usage snapshot, proposed token count and current time. The billing system supplies the plan allowance and the exact monthly period, including its start and excluding its end. Store timestamps with a time zone. Never accept the allowance or usage records from the chat payload.
+
+The available balance is the plan allowance minus consumed tokens and outstanding reservations, floored at zero. An exact fit is allowed. A missing snapshot denies access. At renewal, supply an explicit snapshot for the new period, even when its counters are zero.
+
+This policy is read-only. The API and CLI do not yet enforce monthly quotas. Before enabling enforcement, atomically check and reserve against current usage for the same tenant and period, then settle actual usage once per reservation. A successful snapshot check alone cannot authorize concurrent spending. Existing concurrency limits and per-attempt output caps remain independent.
