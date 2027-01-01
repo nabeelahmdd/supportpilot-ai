@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     stream_global_limit: int = Field(default=0, ge=0)
     stream_metrics_enabled: bool = False
 
+    @property
+    def require_models(self) -> bool:
+        return self.ai_required or self.app_env.strip().lower() in {
+            "prod",
+            "production",
+        }
+
 
 @lru_cache
 def get_settings() -> Settings:

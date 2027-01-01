@@ -6,12 +6,14 @@ from supportpilot_ai.modules.llm import get_fallback_model, get_model
 from supportpilot_ai.modules.ticket_classification import get_classification_chain
 
 
-def prepare_ai() -> None:
+def prepare_ai() -> bool:
     settings = get_settings()
-    if settings.ai_required or settings.app_env.lower() in {"prod", "production"}:
+    if settings.require_models:
         get_classification_chain()
         get_chat_chain()
         get_chat_fallback()
+        return True
+    return False
 
 
 async def close_ai() -> None:

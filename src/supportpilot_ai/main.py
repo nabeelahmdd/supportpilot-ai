@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         stack.push_async_callback(close_ai)
         app.state.engine = engine = build_engine()
         stack.push_async_callback(engine.dispose)
-        prepare_ai()
+        app.state.ai_prepared = prepare_ai()
         yield
 
 

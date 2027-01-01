@@ -29,3 +29,22 @@ def test_engine_disposed_on_shutdown() -> None:
         with TestClient(create_app()):
             dispose.assert_not_awaited()
         dispose.assert_awaited_once()
+
+
+def test_required_dependencies_gate_traffic_without_inference(monkeypatch):
+    from supportpilot_ai.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "stream_global_limit", 1)
+    with (
+        patch("supportpilot_ai.api.health.ping_database", AsyncMock()),
+        patch("supportpilot_ai.api.health.get_redis") as redis,
+        TestClient(create_app()) as client,
+    ):
+        redis.return_value = None
+        assert client.get("/api/v1/ready").status_code == 503
+        assert client.get("/api/v1/health").status_code == 200
+        redis.return_value = AsyncMock()
+        assert client.get("/api/v1/ready").status_code == 200
+        monkeypatch.setattr(settings, "ai_required", True)
+        assert client.get("/api/v1/ready").status_code == 503
