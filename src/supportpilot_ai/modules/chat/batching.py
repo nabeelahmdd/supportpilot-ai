@@ -6,6 +6,7 @@ from contextlib import aclosing, asynccontextmanager, suppress
 
 from supportpilot_ai.core import stream_metrics as metrics
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError
 
 type Emit = Callable[[str], Awaitable[None]]
 type Item = str | Exception | None
@@ -77,9 +78,17 @@ async def batched_stream(
             else:
                 queue.put_nowait(part)
 
+    closing = False
+
     async def produce() -> None:
         try:
             await generate(emit)
+        except asyncio.CancelledError:
+            # An upstream cancellation must wake a connected consumer.
+            # On disconnect nobody remains to drain a full queue.
+            if not closing:
+                await queue.put(LLMUnavailableError())
+            raise
         except Exception as exc:
             await queue.put(exc)
         else:
@@ -92,6 +101,7 @@ async def batched_stream(
         ) as batches:
             yield batches
     finally:
+        closing = True
         producer.cancel()
         with suppress(asyncio.CancelledError):
             await producer

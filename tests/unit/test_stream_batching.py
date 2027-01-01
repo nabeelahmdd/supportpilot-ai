@@ -78,3 +78,21 @@ def test_deadline_while_waiting_for_queue_space(monkeypatch):
                 await asyncio.wait_for(anext(chunks), 1)
 
     asyncio.run(scenario())
+
+
+def test_cancelled_source_wakes_consumer_after_pending_text():
+    import pytest
+
+    from supportpilot_ai.modules.llm.exceptions import LLMUnavailableError
+
+    async def source(emit):
+        await emit("partial")
+        raise asyncio.CancelledError
+
+    async def scenario():
+        async with batched_stream(source) as chunks:
+            assert await anext(chunks) == "partial"
+            with pytest.raises(LLMUnavailableError):
+                await anext(chunks)
+
+    asyncio.run(asyncio.wait_for(scenario(), timeout=1))
