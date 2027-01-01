@@ -8,11 +8,15 @@ React calls FastAPI through the Vite /api proxy. GET /api/v1/health checks proce
 |---|---|
 | src/supportpilot_ai/main.py | Application factory, lifecycle, middleware and router registration |
 | src/supportpilot_ai/api | Cross-module HTTP endpoints |
-| src/supportpilot_ai/core | Configuration, database infrastructure and shared base |
+| src/supportpilot_ai/core | Settings and application errors |
+| src/supportpilot_ai/infrastructure | Database, Redis, admission leases and observability |
+| src/supportpilot_ai/ai/llm | Model factories, client cleanup, execution budgets and resilience |
+| src/supportpilot_ai/modules | Feature prompts, contracts, chains and services |
+| src/supportpilot_ai/runtime.py | Resource ownership shared by API and CLI |
 | src/supportpilot_ai/models | Import workflow models for Alembic discovery |
 | apps/web/src | main mounts React, App composes the UI, services handle HTTP |
 | tests/unit | Isolated failure and lifecycle tests |
-| tests/integration | Real PostgreSQL through the API |
+| tests/integration | Database readiness, Redis leases, circuit recovery and HTTP disconnects |
 
 Run make bootstrap and make check. For isolated API tests run `uv run --locked pytest tests/unit`.
 
@@ -35,3 +39,11 @@ Follow [EngiPilot's ownership decision](https://github.com/nabeelahmdd/engipilot
 
 This is a development foundation. Authentication, production secret handling, tenant isolation, audit events, deployment controls and load measurements remain open.
 
+
+## Import and execution boundaries
+
+Use public package exports when calling another feature or shared capability. Within a package, import directly from the file that defines the symbol. Keep FastAPI dependencies in the API layer. The runtime assembles resources without importing the web application.
+
+Features choose the breaker operation name. Use stable server-defined names so Redis keys remain consistent across deployments. Classification admission runs once in the shared service, covering retries and fallback for both HTTP and evaluation. Chat admission stays around the SSE response so its lease covers socket writes.
+
+Run `uv run pytest -q tests/unit/test_architecture.py` to check static imports. This check does not inspect dynamic imports.
