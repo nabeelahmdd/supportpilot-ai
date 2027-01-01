@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from anyio import CapacityLimiter
 from fastapi import FastAPI
@@ -15,17 +15,18 @@ from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.database import build_engine
 from supportpilot_ai.core.exceptions import ApplicationError
 from supportpilot_ai.core.redis import close_redis
+from supportpilot_ai.runtime import close_ai, prepare_ai
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = build_engine()
-    app.state.engine = engine
-    try:
+    async with AsyncExitStack() as stack:
+        stack.push_async_callback(close_redis)
+        stack.push_async_callback(close_ai)
+        app.state.engine = engine = build_engine()
+        stack.push_async_callback(engine.dispose)
+        prepare_ai()
         yield
-    finally:
-        await engine.dispose()
-        await close_redis()
 
 
 def create_app() -> FastAPI:

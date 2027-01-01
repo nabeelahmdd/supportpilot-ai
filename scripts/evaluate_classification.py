@@ -15,6 +15,7 @@ from supportpilot_ai.modules.ticket_classification import (
     get_classification_chain,
     invoke_classification,
 )
+from supportpilot_ai.runtime import close_ai
 
 FIXTURE = Path(__file__).resolve().parents[1] / "tests/fixtures/ticket_routes.json"
 
@@ -23,9 +24,9 @@ async def evaluate() -> None:
     cases = json.loads(FIXTURE.read_text(encoding="utf-8"))
     # Parser failure simulations are not labeled intent examples.
     examples = [case for case in cases if not case.get("invalid_output")]
-    chain = get_classification_chain()
     correct = 0
     try:
+        chain = get_classification_chain()
         with get_usage_metadata_callback() as usage:
             for index, case in enumerate(examples, start=1):
                 start = perf_counter()
@@ -60,7 +61,10 @@ async def evaluate() -> None:
                 )
             )
     finally:
-        await close_redis()
+        try:
+            await close_ai()
+        finally:
+            await close_redis()
 
 
 if __name__ == "__main__":

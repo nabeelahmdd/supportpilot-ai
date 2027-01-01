@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     )
     google_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    ai_required: bool = False
     llm_model: str = "google_genai:gemini-3.1-flash-lite"
     llm_fallback_model: str | None = None
     llm_provider_timeout_seconds: float = Field(default=10, gt=0)
