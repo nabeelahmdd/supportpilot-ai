@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 from pathlib import Path
 from time import perf_counter
@@ -9,19 +10,44 @@ from time import perf_counter
 from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.exceptions import OutputParserException
 
-from supportpilot_ai.core import ApplicationError
+from supportpilot_ai.core import ApplicationError, get_settings
 from supportpilot_ai.modules.ticket_classification import (
+    classification_prompt,
     invoke_classification,
 )
 from supportpilot_ai.runtime import create_runtime
 
-FIXTURE = Path(__file__).resolve().parents[1] / "tests/fixtures/ticket_routes.json"
+FIXTURE = (
+    Path(__file__).resolve().parents[1] / "tests/fixtures/classification_smoke_v1.json"
+)
+
+
+def metrics(results: list[tuple[str, str]]) -> dict[str, object]:
+    labels = ("order", "policy", "escalation")
+    recall = {}
+    f1 = []
+    for label in labels:
+        correct = sum(expected == actual == label for expected, actual in results)
+        total = sum(expected == label for expected, _ in results)
+        predicted = sum(actual == label for _, actual in results)
+        if not total:
+            raise ValueError(f"Missing smoke cases for {label}")
+        recall[label] = correct / total
+        f1.append(2 * correct / (total + predicted))
+    return {
+        "recall": recall,
+        "macro_f1": sum(f1) / len(labels),
+        "invalid_outputs": sum(actual == "invalid_output" for _, actual in results),
+    }
 
 
 async def evaluate() -> None:
-    cases = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    # Parser failure simulations are not labeled intent examples.
-    examples = [case for case in cases if not case.get("invalid_output")]
+    examples = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    results: list[tuple[str, str]] = []
+    settings = get_settings()
+    template = classification_prompt.format(
+        company_name="SupportPilot", query="{query}"
+    )
     correct = 0
     async with create_runtime(require_ai=True) as runtime:
         chain = runtime.require_ai().classification
@@ -41,6 +67,7 @@ async def evaluate() -> None:
                     actual = "invalid_output"
                 except ApplicationError as exc:
                     actual = exc.code.value
+                results.append((case["expected"], actual))
                 correct += int(actual == case["expected"])
                 print(
                     json.dumps(
@@ -55,6 +82,11 @@ async def evaluate() -> None:
             print(
                 json.dumps(
                     {
+                        **metrics(results),
+                        "dataset": FIXTURE.stem,
+                        "prompt_sha256": hashlib.sha256(template.encode()).hexdigest(),
+                        "primary": settings.llm_model,
+                        "fallback": settings.llm_fallback_model,
                         "correct": correct,
                         "total": len(examples),
                         "accuracy": correct / len(examples),
