@@ -9,7 +9,7 @@ from time import perf_counter
 from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.exceptions import OutputParserException
 
-from supportpilot_ai.core.exceptions import ApplicationError
+from supportpilot_ai.core import ApplicationError
 from supportpilot_ai.modules.ticket_classification import (
     invoke_classification,
 )

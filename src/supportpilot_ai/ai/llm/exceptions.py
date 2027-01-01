@@ -1,4 +1,4 @@
-from supportpilot_ai.core.exceptions import (
+from supportpilot_ai.core import (
     ApplicationError,
     ErrorCode,
 )

@@ -6,7 +6,7 @@ from langsmith import Client
 from pydantic import ValidationError
 
 from supportpilot_ai.ai.llm import execute_chain
-from supportpilot_ai.infrastructure.observability.tracing import request_id
+from supportpilot_ai.infrastructure.observability import request_id
 from supportpilot_ai.modules.ticket_classification.schemas import (
     TicketClassification,
 )

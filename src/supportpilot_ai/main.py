@@ -11,9 +11,8 @@ from supportpilot_ai.api.health import router as health_router
 from supportpilot_ai.api.metrics import stream_metrics
 from supportpilot_ai.api.transport import RequestTransport
 from supportpilot_ai.api.v1 import api_router
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.core.exceptions import ApplicationError
-from supportpilot_ai.infrastructure.database import build_engine
+from supportpilot_ai.core import ApplicationError, get_settings
+from supportpilot_ai.infrastructure import build_engine
 from supportpilot_ai.runtime import create_runtime
 
 

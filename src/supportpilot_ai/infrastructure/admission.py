@@ -10,7 +10,7 @@ from anyio import CapacityLimiter, WouldBlock
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 logger = logging.getLogger(__name__)
 

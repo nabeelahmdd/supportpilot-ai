@@ -3,7 +3,7 @@
 import asyncio
 from contextvars import ContextVar
 
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 deadline: ContextVar[float | None] = ContextVar("llm_deadline", default=None)
 

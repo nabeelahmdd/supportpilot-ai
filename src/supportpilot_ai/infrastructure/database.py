@@ -1,7 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 
 def build_engine() -> AsyncEngine:

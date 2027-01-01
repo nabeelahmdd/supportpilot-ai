@@ -4,8 +4,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from redis.asyncio import Redis
 
-from supportpilot_ai.ai.llm.breaker import protect_primary
-from supportpilot_ai.ai.llm.resilience import TRANSIENT_ERRORS
+from supportpilot_ai.ai.llm import TRANSIENT_ERRORS, protect_primary
 from supportpilot_ai.modules.ticket_classification.prompts import (
     classification_prompt,
 )

@@ -5,7 +5,7 @@ from supportpilot_ai.ai.llm.exceptions import (
     LLMConfigurationError,
 )
 from supportpilot_ai.ai.llm.providers import provider_options
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 
 def build_primary_model() -> BaseChatModel:

@@ -1,6 +1,6 @@
 from redis.asyncio import Redis
 
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 
 def build_redis() -> Redis | None:

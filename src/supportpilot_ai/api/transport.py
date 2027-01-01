@@ -8,10 +8,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.infrastructure.observability import metrics
-from supportpilot_ai.infrastructure.observability.tracing import request_id
-from supportpilot_ai.modules.chat.admission import StreamExpired
+from supportpilot_ai.core import get_settings
+from supportpilot_ai.infrastructure.observability import metrics, request_id
+from supportpilot_ai.modules.chat import StreamExpired
 
 
 class RequestTransport:

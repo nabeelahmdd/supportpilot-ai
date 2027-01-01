@@ -1,7 +1,7 @@
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 
-from supportpilot_ai.core.exceptions import (
+from supportpilot_ai.core import (
     ApplicationError,
     ErrorCode,
 )

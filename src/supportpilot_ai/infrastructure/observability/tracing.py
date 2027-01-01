@@ -7,7 +7,7 @@ from uuid import uuid4
 from langchain_core.runnables import RunnableConfig
 from langsmith import Client, tracing_context
 
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 

@@ -10,7 +10,7 @@ from supportpilot_ai.api.dependencies import (
     get_chat_chain,
     get_chat_fallback,
 )
-from supportpilot_ai.core.exceptions import ApplicationError
+from supportpilot_ai.core import ApplicationError
 from supportpilot_ai.modules.chat import (
     ChatRequest,
     stream_chat,

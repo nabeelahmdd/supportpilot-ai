@@ -12,7 +12,7 @@ from redis.exceptions import RedisError
 
 from supportpilot_ai.ai.llm.budget import primary_seconds, remaining
 from supportpilot_ai.ai.llm.resilience import TRANSIENT_ERRORS, with_retry
-from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core import get_settings
 
 logger = logging.getLogger(__name__)
 

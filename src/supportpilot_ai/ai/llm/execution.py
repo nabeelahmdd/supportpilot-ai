@@ -24,8 +24,8 @@ from supportpilot_ai.ai.llm.exceptions import (
     LLMTimeoutError,
     LLMUnavailableError,
 )
-from supportpilot_ai.core.config import get_settings
-from supportpilot_ai.infrastructure.observability.tracing import trace_run
+from supportpilot_ai.core import get_settings
+from supportpilot_ai.infrastructure.observability import trace_run
 
 
 async def execute_chain[Input, Output](
