@@ -1,18 +1,19 @@
+import logging
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
-from functools import lru_cache
 from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
 from langsmith import Client, tracing_context
 
 from supportpilot_ai.core.config import get_settings
+from supportpilot_ai.core.resources import WorkerResource
 
 request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
-@lru_cache(maxsize=1)
+@WorkerResource
 def _client() -> Client:
     settings = get_settings()
     key = settings.langsmith_api_key
@@ -32,9 +33,44 @@ def trace_run(name: str) -> Iterator[RunnableConfig]:
             "environment": settings.app_env,
         },
     }
-    with tracing_context(
-        enabled=settings.langsmith_tracing,
-        project_name=settings.langsmith_project,
-        client=_client() if settings.langsmith_tracing else None,
-    ):
+    stack = ExitStack()
+    try:
+        try:
+            stack.enter_context(
+                tracing_context(
+                    enabled=settings.langsmith_tracing,
+                    project_name=settings.langsmith_project,
+                    client=_client() if settings.langsmith_tracing else None,
+                )
+            )
+        except Exception:
+            if settings.langsmith_required:
+                raise
+            logger.warning("Optional tracing unavailable")
+            # Explicitly override automatic tracing from the process environment.
+            stack.enter_context(tracing_context(enabled=False))
         yield config
+    finally:
+        try:
+            stack.close()
+        except Exception:
+            logger.warning("Trace cleanup failed")
+
+
+logger = logging.getLogger(__name__)
+
+
+def prepare_tracing() -> None:
+    settings = get_settings()
+    if settings.langsmith_required:
+        if not settings.langsmith_tracing:
+            raise ValueError("Required tracing must be enabled")
+        _client()
+
+
+def close_tracing() -> None:
+    if (client := _client.detach()) is not None:
+        try:
+            client.close()
+        except Exception:
+            logger.warning("Trace client shutdown failed")

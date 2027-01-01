@@ -11,6 +11,7 @@ from langchain_core.exceptions import OutputParserException
 
 from supportpilot_ai.core.exceptions import ApplicationError
 from supportpilot_ai.core.redis import close_redis
+from supportpilot_ai.core.tracing import close_tracing, prepare_tracing
 from supportpilot_ai.modules.ticket_classification import (
     get_classification_chain,
     invoke_classification,
@@ -26,6 +27,7 @@ async def evaluate() -> None:
     examples = [case for case in cases if not case.get("invalid_output")]
     correct = 0
     try:
+        prepare_tracing()
         chain = get_classification_chain()
         with get_usage_metadata_callback() as usage:
             for index, case in enumerate(examples, start=1):
@@ -64,6 +66,7 @@ async def evaluate() -> None:
         try:
             await close_ai()
         finally:
+            close_tracing()
             await close_redis()
 
 

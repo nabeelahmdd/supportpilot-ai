@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     tenant_id: str = "demo"
     langsmith_tracing: bool = False
+    langsmith_required: bool = False
     langsmith_project: str = "supportpilot"
     langsmith_api_key: SecretStr | None = None
     llm_failure_threshold: int = Field(default=5, ge=1)

@@ -43,3 +43,28 @@ def test_tracing_opt_in(monkeypatch):
             assert config["run_name"] == "example"
         assert context.call_args.kwargs["client"] == client.return_value
         assert context.call_args.kwargs["enabled"] is True
+
+
+def test_optional_trace_failure_preserves_result_and_errors(monkeypatch, caplog):
+    import pytest
+
+    monkeypatch.setattr(get_settings(), "langsmith_tracing", True)
+    with patch(
+        "supportpilot_ai.core.tracing._client", side_effect=RuntimeError("private")
+    ):
+        with trace_run("success") as config:
+            assert config["metadata"]["request_id"]
+        with pytest.raises(KeyError), trace_run("failure"):
+            raise KeyError("original")
+    assert "private" not in caplog.text
+
+
+def test_required_trace_configuration_checked_at_startup(monkeypatch):
+    import pytest
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "langsmith_tracing", True)
+    monkeypatch.setattr(settings, "langsmith_required", True)
+    monkeypatch.setattr(settings, "langsmith_api_key", None)
+    with pytest.raises(ValueError, match="LANGSMITH_API_KEY"), TestClient(create_app()):
+        pytest.fail("missing required key accepted")
