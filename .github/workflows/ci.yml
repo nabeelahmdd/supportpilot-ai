@@ -78,8 +78,18 @@ jobs:
 
       - name: Pytest
         run: >-
-          uv run --locked pytest -q
+          uv run --locked pytest -q --junitxml=results.xml
           --cov=supportpilot_ai --cov-branch --cov-report=term-missing
+
+      - name: Require complete regression suite
+        run: |
+          python - <<'PYTHON'
+          from xml.etree import ElementTree
+          report = ElementTree.parse("results.xml")
+          skipped = report.findall(".//testcase/skipped")
+          if skipped:
+              raise SystemExit(f"{len(skipped)} skipped tests in required suite")
+          PYTHON
 
   frontend:
     name: Web • lint, typecheck, build
