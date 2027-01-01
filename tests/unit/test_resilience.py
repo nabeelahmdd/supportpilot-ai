@@ -77,3 +77,21 @@ def test_slow_primary_leaves_time_for_fallback(monkeypatch):
 
     asyncio.run(scenario())
     secondary.assert_awaited_once()
+
+
+def test_slow_breaker_write_preserves_success(monkeypatch):
+    from supportpilot_ai.core.config import get_settings
+    from supportpilot_ai.modules.llm.breaker import protect_primary
+
+    async def evaluate(script, *args):
+        if "HSETNX" in script:
+            return "token"
+        await asyncio.sleep(2)
+
+    redis = AsyncMock()
+    redis.eval.side_effect = evaluate
+    monkeypatch.setattr("supportpilot_ai.modules.llm.breaker.get_redis", lambda: redis)
+    monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.4)
+    chain = protect_primary(RunnableLambda(lambda _: "ok"))
+    assert asyncio.run(execute_chain(chain, "query")) == "ok"
+    assert redis.eval.await_count == 2

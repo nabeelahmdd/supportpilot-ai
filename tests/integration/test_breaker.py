@@ -96,3 +96,35 @@ def test_provider_prefix_isolates_breaker_state(monkeypatch):
             await close_redis()
 
     asyncio.run(scenario())
+
+
+def test_deadline_failure_opens_circuit(monkeypatch):
+    from supportpilot_ai.modules.llm import execute_chain
+    from supportpilot_ai.modules.llm.exceptions import LLMTimeoutError
+
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL for the shared breaker test")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", uuid4().hex)
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    monkeypatch.setattr(settings, "llm_failure_threshold", 1)
+    monkeypatch.setattr(settings, "llm_timeout_seconds", 0.5)
+    key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
+
+    async def slow(_):
+        await asyncio.sleep(2)
+
+    async def scenario():
+        client = get_redis()
+        chain = protect_primary(RunnableLambda(slow))
+        try:
+            with pytest.raises(LLMTimeoutError):
+                await execute_chain(chain, "query")
+            with pytest.raises(CircuitOpen):
+                await chain.ainvoke("next")
+        finally:
+            await client.delete(key)
+            await close_redis()
+
+    asyncio.run(scenario())

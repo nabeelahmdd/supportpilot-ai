@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.redis import get_redis
-from supportpilot_ai.modules.llm.budget import primary_seconds
+from supportpilot_ai.modules.llm.budget import primary_seconds, remaining
 from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 
 logger = logging.getLogger(__name__)
@@ -85,30 +85,32 @@ def protect_primary[Input, Output](
         cooldown = settings.llm_cooldown_seconds
         ttl = max(lease, cooldown) + 3600
         try:
-            token = await cast(
-                Awaitable[str], client.eval(_ADMIT, 1, key, uuid4().hex, lease, ttl)
-            )
-        except RedisError as exc:
+            async with asyncio.timeout(min(0.5, remaining() * 0.15)):
+                token = await cast(
+                    Awaitable[str], client.eval(_ADMIT, 1, key, uuid4().hex, lease, ttl)
+                )
+        except (RedisError, TimeoutError) as exc:
             raise CircuitOpen("Breaker state unavailable") from exc
         if not token:
             raise CircuitOpen("Primary model is cooling down")
 
         async def record(outcome: str) -> None:
             try:
-                await cast(
-                    Awaitable[str],
-                    client.eval(
-                        _RECORD,
-                        1,
-                        key,
-                        token,
-                        outcome,
-                        settings.llm_failure_threshold,
-                        cooldown,
-                        ttl,
-                    ),
-                )
-            except RedisError:
+                async with asyncio.timeout(min(0.1, remaining() * 0.5)):
+                    await cast(
+                        Awaitable[str],
+                        client.eval(
+                            _RECORD,
+                            1,
+                            key,
+                            token,
+                            outcome,
+                            settings.llm_failure_threshold,
+                            cooldown,
+                            ttl,
+                        ),
+                    )
+            except (RedisError, TimeoutError):
                 logger.warning("Could not update model circuit state")
 
         # A recovery probe makes exactly one provider call.
