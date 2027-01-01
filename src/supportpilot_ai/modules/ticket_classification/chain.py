@@ -22,7 +22,7 @@ def build_classification_chain(
         method="json_schema",
     )
 
-    primary = protect_primary(structured_model)
+    primary = protect_primary(structured_model, has_fallback=fallback is not None)
     if fallback is not None:
         secondary = fallback.with_structured_output(
             TicketClassification, method="json_schema"

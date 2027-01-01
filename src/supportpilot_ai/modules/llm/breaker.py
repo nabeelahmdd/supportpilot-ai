@@ -1,15 +1,17 @@
+import asyncio
 import logging
 from collections.abc import Awaitable
 from math import ceil
 from typing import cast
 from uuid import uuid4
 
-from langchain_core.exceptions import ModelConnectionError
+from langchain_core.exceptions import ModelConnectionError, ModelTimeoutError
 from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
 from redis.exceptions import RedisError
 
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.redis import get_redis
+from supportpilot_ai.modules.llm.budget import primary_seconds
 from supportpilot_ai.modules.llm.resilience import TRANSIENT_ERRORS, with_retry
 
 logger = logging.getLogger(__name__)
@@ -59,13 +61,24 @@ class CircuitOpen(ModelConnectionError):
 
 def protect_primary[Input, Output](
     model: Runnable[Input, Output],
+    *,
+    has_fallback: bool = False,
 ) -> Runnable[Input, Output]:
     retrying = with_retry(model)
+
+    async def attempt(
+        target: Runnable[Input, Output], payload: Input, config: RunnableConfig
+    ) -> Output:
+        try:
+            async with asyncio.timeout(primary_seconds(has_fallback)):
+                return await target.ainvoke(payload, config)
+        except TimeoutError as exc:
+            raise ModelTimeoutError("Primary deadline reached") from exc
 
     async def invoke(payload: Input, config: RunnableConfig) -> Output:
         client = get_redis()
         if client is None:
-            return await retrying.ainvoke(payload, config)
+            return await attempt(retrying, payload, config)
         settings = get_settings()
         key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
         lease = ceil(settings.llm_timeout_seconds) + 1
@@ -101,7 +114,7 @@ def protect_primary[Input, Output](
         # A recovery probe makes exactly one provider call.
         target = model if token.startswith("probe:") else retrying
         try:
-            result = await target.ainvoke(payload, config)
+            result = await attempt(target, payload, config)
         except TRANSIENT_ERRORS:
             await record("failed")
             raise

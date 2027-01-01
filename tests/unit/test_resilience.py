@@ -54,3 +54,26 @@ def test_fallback_uses_same_contract_once():
     assert primary.with_structured_output.call_args == (
         fallback.with_structured_output.call_args
     )
+
+
+def test_slow_primary_leaves_time_for_fallback(monkeypatch):
+    from supportpilot_ai.core.config import get_settings
+    from supportpilot_ai.modules.llm.breaker import protect_primary
+    from supportpilot_ai.modules.llm.budget import deadline
+
+    monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.4)
+
+    async def slow(_):
+        await asyncio.sleep(2)
+
+    secondary = AsyncMock(return_value="recovered")
+    chain = protect_primary(RunnableLambda(slow), has_fallback=True).with_fallbacks(
+        [RunnableLambda(secondary)], exceptions_to_handle=(ModelTimeoutError,)
+    )
+
+    async def scenario():
+        assert await execute_chain(chain, "query") == "recovered"
+        assert deadline.get() is None
+
+    asyncio.run(scenario())
+    secondary.assert_awaited_once()

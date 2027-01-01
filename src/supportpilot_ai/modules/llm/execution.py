@@ -7,6 +7,7 @@ from langchain_core.runnables import Runnable, RunnableConfig
 
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.core.tracing import trace_run
+from supportpilot_ai.modules.llm.budget import deadline
 from supportpilot_ai.modules.llm.exceptions import (
     LLMRateLimitError,
     LLMTimeoutError,
@@ -28,8 +29,10 @@ async def execute_chain[Input, Output](
 async def execution_scope(run_name: str) -> AsyncIterator[RunnableConfig]:
     settings = get_settings()
 
+    end = asyncio.get_running_loop().time() + settings.llm_timeout_seconds
+    token = deadline.set(end)
     try:
-        async with asyncio.timeout(settings.llm_timeout_seconds):
+        async with asyncio.timeout_at(end):
             with trace_run(run_name) as config:
                 yield config
 
@@ -40,3 +43,5 @@ async def execution_scope(run_name: str) -> AsyncIterator[RunnableConfig]:
         raise LLMRateLimitError() from exc
     except ModelError as exc:
         raise LLMUnavailableError() from exc
+    finally:
+        deadline.reset(token)
