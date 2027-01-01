@@ -5,15 +5,13 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
-from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langsmith import Client
 from redis.asyncio import Redis
 
 from supportpilot_ai.ai.llm import (
     LLMConfigurationError,
-    build_fallback_model,
-    build_primary_model,
+    build_models,
 )
 from supportpilot_ai.core import get_settings
 from supportpilot_ai.infrastructure import build_redis
@@ -49,18 +47,6 @@ class Runtime:
         return self.ai
 
 
-def _register_model(stack: AsyncExitStack, model: BaseChatModel) -> None:
-    # LangChain shares the synchronous OpenAI transport across instances.
-    root = getattr(model, "root_async_client", None)
-    if root is not None:
-        stack.push_async_callback(root.close)
-    elif (client := getattr(model, "client", None)) is not None and hasattr(
-        client, "aio"
-    ):
-        stack.callback(client.close)
-        stack.push_async_callback(client.aio.aclose)
-
-
 @asynccontextmanager
 async def create_runtime(*, require_ai: bool = False) -> AsyncIterator[Runtime]:
     async with AsyncExitStack() as stack:
@@ -75,11 +61,7 @@ async def create_runtime(*, require_ai: bool = False) -> AsyncIterator[Runtime]:
         ai = None
         async with AsyncExitStack() as models:
             try:
-                primary = build_primary_model()
-                _register_model(models, primary)
-                fallback = build_fallback_model()
-                if fallback is not None:
-                    _register_model(models, fallback)
+                primary, fallback = build_models(models)
                 ai = AIChains(
                     classification=build_classification_chain(
                         primary, fallback, redis=redis

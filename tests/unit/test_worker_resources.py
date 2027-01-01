@@ -37,7 +37,7 @@ def test_concurrent_requests_and_overlapping_lifespans(monkeypatch):
     second = create_app()
     with (
         patch(
-            "supportpilot_ai.runtime.build_primary_model", side_effect=[a, b]
+            "supportpilot_ai.ai.llm.lifecycle.build_primary_model", side_effect=[a, b]
         ) as build,
         patch("supportpilot_ai.runtime.build_redis", side_effect=[redis_a, redis_b]),
         patch(
@@ -77,7 +77,9 @@ def test_partial_startup_releases_primary(monkeypatch, required):
     monkeypatch.setattr(settings, "llm_fallback_model", settings.llm_model)
     primary = Mock()
     primary.root_async_client.close = AsyncMock()
-    with patch("supportpilot_ai.runtime.build_primary_model", return_value=primary):
+    with patch(
+        "supportpilot_ai.ai.llm.lifecycle.build_primary_model", return_value=primary
+    ):
         if required:
             with pytest.raises(LLMConfigurationError), TestClient(create_app()):
                 pytest.fail("invalid fallback accepted")
@@ -97,3 +99,24 @@ def test_cli_requires_model_even_in_development():
 
     with pytest.raises(LLMConfigurationError):
         asyncio.run(scenario())
+
+
+def test_google_model_closes_both_owned_clients():
+    from contextlib import AsyncExitStack
+
+    from supportpilot_ai.ai.llm import build_models
+
+    model = Mock(spec=["client"])
+    model.client.aio.aclose = AsyncMock()
+
+    async def scenario():
+        async with AsyncExitStack() as stack:
+            assert build_models(stack) == (model, None)
+            model.client.close.assert_not_called()
+
+    with patch(
+        "supportpilot_ai.ai.llm.lifecycle.build_primary_model", return_value=model
+    ):
+        asyncio.run(scenario())
+    model.client.aio.aclose.assert_awaited_once()
+    model.client.close.assert_called_once()

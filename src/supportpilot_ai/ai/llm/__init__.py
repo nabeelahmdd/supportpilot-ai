@@ -5,7 +5,7 @@ from supportpilot_ai.ai.llm.exceptions import (
     LLMUnavailableError,
 )
 from supportpilot_ai.ai.llm.execution import execute_chain, execution_scope
-from supportpilot_ai.ai.llm.factory import build_fallback_model, build_primary_model
+from supportpilot_ai.ai.llm.lifecycle import build_models
 from supportpilot_ai.ai.llm.resilience import TRANSIENT_ERRORS
 
 __all__ = [
@@ -16,6 +16,5 @@ __all__ = [
     "TRANSIENT_ERRORS",
     "execute_chain",
     "execution_scope",
-    "build_fallback_model",
-    "build_primary_model",
+    "build_models",
 ]

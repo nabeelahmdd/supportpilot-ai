@@ -4,8 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from supportpilot_ai.ai.llm import build_fallback_model, build_primary_model
 from supportpilot_ai.ai.llm.exceptions import LLMConfigurationError
+from supportpilot_ai.ai.llm.factory import build_fallback_model, build_primary_model
 from supportpilot_ai.core.config import get_settings
 from supportpilot_ai.main import create_app
 
@@ -37,11 +37,11 @@ def test_provider_order_and_runtime(deployment, primary, secondary):
 
     with (
         patch(
-            "supportpilot_ai.runtime.build_primary_model",
+            "supportpilot_ai.ai.llm.lifecycle.build_primary_model",
             side_effect=lambda: capture(build_primary_model),
         ),
         patch(
-            "supportpilot_ai.runtime.build_fallback_model",
+            "supportpilot_ai.ai.llm.lifecycle.build_fallback_model",
             side_effect=lambda: capture(build_fallback_model),
         ),
         TestClient(create_app()) as api,
