@@ -16,7 +16,7 @@ from supportpilot_ai.core import get_settings
 
 logger = logging.getLogger(__name__)
 
-# One key per environment and model. Redis time avoids clock skew across workers.
+# One key per environment, operation and model. Redis time avoids clock skew.
 # A new generation invalidates late results from calls started before opening.
 _ADMIT = """
 redis.replicate_commands()
@@ -62,6 +62,7 @@ class CircuitOpen(ModelConnectionError):
 def protect_primary[Input, Output](
     model: Runnable[Input, Output],
     *,
+    operation: str,
     has_fallback: bool = False,
     client: Redis | None = None,
 ) -> Runnable[Input, Output]:
@@ -80,7 +81,7 @@ def protect_primary[Input, Output](
         if client is None:
             return await attempt(retrying, payload, config)
         settings = get_settings()
-        key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
+        key = f"supportpilot:{settings.app_env}:{operation}:{settings.llm_model}"
         lease = ceil(settings.llm_timeout_seconds) + 1
         cooldown = settings.llm_cooldown_seconds
         ttl = max(lease, cooldown) + 3600

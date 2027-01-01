@@ -25,7 +25,10 @@ def build_classification_chain(
     )
 
     primary = protect_primary(
-        structured_model, client=redis, has_fallback=fallback is not None
+        structured_model,
+        operation="classification",
+        client=redis,
+        has_fallback=fallback is not None,
     )
     if fallback is not None:
         secondary = fallback.with_structured_output(

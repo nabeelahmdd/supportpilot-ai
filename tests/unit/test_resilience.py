@@ -67,7 +67,9 @@ def test_slow_primary_leaves_time_for_fallback(monkeypatch):
         await asyncio.sleep(2)
 
     secondary = AsyncMock(return_value="recovered")
-    chain = protect_primary(RunnableLambda(slow), has_fallback=True).with_fallbacks(
+    chain = protect_primary(
+        RunnableLambda(slow), operation="classification", has_fallback=True
+    ).with_fallbacks(
         [RunnableLambda(secondary)], exceptions_to_handle=(ModelTimeoutError,)
     )
 
@@ -91,6 +93,8 @@ def test_slow_breaker_write_preserves_success(monkeypatch):
     redis = AsyncMock()
     redis.eval.side_effect = evaluate
     monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.4)
-    chain = protect_primary(RunnableLambda(lambda _: "ok"), client=redis)
+    chain = protect_primary(
+        RunnableLambda(lambda _: "ok"), operation="classification", client=redis
+    )
     assert asyncio.run(execute_chain(chain, "query")) == "ok"
     assert redis.eval.await_count == 2

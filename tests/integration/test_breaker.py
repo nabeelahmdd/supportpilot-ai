@@ -38,7 +38,9 @@ def test_only_one_recovery_probe(monkeypatch):
             await release.wait()
             return "ok"
 
-        chain = protect_primary(RunnableLambda(model), client=client)
+        chain = protect_primary(
+            RunnableLambda(model), operation="classification", client=client
+        )
         try:
             with pytest.raises(ModelTimeoutError):
                 await chain.ainvoke("open")
@@ -84,7 +86,11 @@ def test_provider_prefix_isolates_breaker_state(monkeypatch):
             await client.hset(
                 first, mapping={"generation": "open", "until": 9999999999}
             )
-            chain = protect_primary(RunnableLambda(lambda query: "ok"), client=client)
+            chain = protect_primary(
+                RunnableLambda(lambda query: "ok"),
+                operation="classification",
+                client=client,
+            )
             with pytest.raises(CircuitOpen):
                 await chain.ainvoke("same model suffix")
             monkeypatch.setattr(settings, "llm_model", "google_genai:shared-name")
@@ -117,7 +123,9 @@ def test_deadline_failure_opens_circuit(monkeypatch):
 
     async def scenario():
         client = build_redis()
-        chain = protect_primary(RunnableLambda(slow), client=client)
+        chain = protect_primary(
+            RunnableLambda(slow), operation="classification", client=client
+        )
         try:
             with pytest.raises(LLMTimeoutError):
                 await execute_chain(chain, "query")
@@ -125,6 +133,39 @@ def test_deadline_failure_opens_circuit(monkeypatch):
                 await chain.ainvoke("next")
         finally:
             await client.delete(key)
+            await client.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_same_provider_isolated_by_operation(monkeypatch):
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL for the shared breaker test")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    monkeypatch.setattr(settings, "app_env", uuid4().hex)
+    prefix = f"supportpilot:{settings.app_env}"
+    first = f"{prefix}:classification:{settings.llm_model}"
+    second = f"{prefix}:summary:{settings.llm_model}"
+
+    async def scenario():
+        client = build_redis()
+        model = RunnableLambda(lambda _: "ok")
+        try:
+            await client.hset(
+                first, mapping={"generation": "open", "until": 9999999999}
+            )
+            with pytest.raises(CircuitOpen):
+                await protect_primary(
+                    model, operation="classification", client=client
+                ).ainvoke("test")
+            other = protect_primary(model, operation="summary", client=client)
+            assert await other.ainvoke("test") == "ok"
+            assert await client.exists(second)
+            assert await client.hget(first, "generation") == "open"
+        finally:
+            await client.delete(first, second)
             await client.aclose()
 
     asyncio.run(scenario())
