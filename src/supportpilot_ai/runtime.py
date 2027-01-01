@@ -54,6 +54,11 @@ class Runtime:
 async def create_runtime(*, require_ai: bool = False) -> AsyncIterator[Runtime]:
     async with AsyncExitStack() as stack:
         redis = build_redis()
+        settings = get_settings()
+        if redis is None and (
+            settings.stream_global_limit or settings.classification_global_limit
+        ):
+            raise ValueError("Shared capacity limits require REDIS_URL")
         if redis is not None:
             stack.push_async_callback(redis.aclose)
         tracing = build_tracing_client()

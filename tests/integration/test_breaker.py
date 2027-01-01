@@ -169,3 +169,48 @@ def test_same_provider_isolated_by_operation(monkeypatch):
             await client.aclose()
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("cancel", [True, False])
+def test_cancel_or_stale_success_does_not_reset_failures(monkeypatch, cancel):
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", uuid4().hex)
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    key = f"supportpilot:{settings.app_env}:classification:{settings.llm_model}"
+
+    async def scenario():
+        redis = build_redis()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        async def slow(_):
+            entered.set()
+            await release.wait()
+            return "ok"
+
+        chain = protect_primary(
+            RunnableLambda(slow), operation="classification", client=redis
+        )
+        await redis.hset(key, mapping={"generation": "original", "failures": 2})
+        task = asyncio.create_task(chain.ainvoke("test"))
+        try:
+            await entered.wait()
+            if cancel:
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+            else:
+                await redis.hset(key, mapping={"generation": "new", "failures": 3})
+                release.set()
+                assert await task == "ok"
+            assert await redis.hget(key, "failures") == ("2" if cancel else "3")
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            await redis.delete(key)
+            await redis.aclose()
+
+    asyncio.run(asyncio.wait_for(scenario(), 5))

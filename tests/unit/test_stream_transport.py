@@ -100,14 +100,23 @@ def test_worker_limit_rejects_before_headers_and_releases(monkeypatch):
         assert slots.borrowed_tokens == 0
 
 
-def test_distributed_limit_requires_redis(monkeypatch):
+def test_distributed_limit_rejects_redis_outage(monkeypatch):
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(get_settings(), "stream_global_limit", 1)
     app = create_app()
     app.dependency_overrides[get_chat_chain] = lambda: RunnableLambda(lambda _: "ok")
     app.dependency_overrides[get_chat_fallback] = lambda: None
-    with TestClient(app) as client:
+    from unittest.mock import AsyncMock, patch
+
+    from redis.exceptions import RedisError
+
+    redis = AsyncMock()
+    redis.eval.side_effect = RedisError("unavailable")
+    with (
+        patch("supportpilot_ai.runtime.build_redis", return_value=redis),
+        TestClient(app) as client,
+    ):
         response = client.post("/api/v1/chat/stream", json={"query": "q"})
         assert response.status_code == 503
         assert app.state.stream_slots.borrowed_tokens == 0

@@ -48,3 +48,13 @@ def test_required_dependencies_gate_traffic_without_inference(monkeypatch):
         assert client.get("/api/v1/ready").status_code == 200
         monkeypatch.setattr(settings, "ai_required", True)
         assert client.get("/api/v1/ready").status_code == 503
+
+
+def test_global_capacity_requires_redis_at_startup(monkeypatch):
+    import pytest
+
+    from supportpilot_ai.core import get_settings
+
+    monkeypatch.setattr(get_settings(), "classification_global_limit", 1)
+    with pytest.raises(ValueError, match="REDIS_URL"), TestClient(create_app()):
+        pytest.fail("missing Redis configuration accepted")

@@ -50,3 +50,30 @@ def test_shared_stream_limit(monkeypatch):
             await client.aclose()
 
     asyncio.run(scenario())
+
+
+def test_orphaned_lease_expires_without_release(monkeypatch):
+    from supportpilot_ai.infrastructure.admission import _CLAIM
+
+    url = os.getenv("TEST_REDIS_URL")
+    if not url:
+        pytest.skip("Set TEST_REDIS_URL")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "redis_url", SecretStr(url))
+    key = f"supportpilot:{uuid4().hex}:chat:leases"
+
+    async def scenario():
+        client = build_redis()
+        try:
+            # Simulate a process dying immediately after the atomic claim.
+            assert await client.eval(_CLAIM, 1, key, 1, 300, "lost") == 1
+            assert await client.eval(_CLAIM, 1, key, 1, 300, "next") == 0
+            async with asyncio.timeout(3):
+                while await client.exists(key):
+                    await asyncio.sleep(0.02)
+            assert await client.eval(_CLAIM, 1, key, 1, 300, "next") == 1
+        finally:
+            await client.delete(key)
+            await client.aclose()
+
+    asyncio.run(scenario())

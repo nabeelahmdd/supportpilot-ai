@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable
+from contextvars import ContextVar
 from math import ceil
 from typing import cast
 from uuid import uuid4
@@ -66,16 +67,42 @@ def protect_primary[Input, Output](
     has_fallback: bool = False,
     client: Redis | None = None,
 ) -> Runnable[Input, Output]:
-    retrying = with_retry(model)
+    primary_end: ContextVar[float] = ContextVar("primary_end")
+    per_call = (
+        min(get_settings().llm_provider_timeout_seconds, 8.0)
+        if has_fallback
+        else get_settings().llm_provider_timeout_seconds
+    )
+
+    async def bounded(payload: Input, config: RunnableConfig) -> Output:
+        # Recheck after jitter in case scheduling consumed the remaining budget.
+        if primary_end.get() - asyncio.get_running_loop().time() < per_call:
+            raise ModelTimeoutError("Insufficient primary budget")
+        try:
+            async with asyncio.timeout(per_call):
+                return await model.ainvoke(payload, config)
+        except TimeoutError as exc:
+            raise ModelTimeoutError("Provider attempt timed out") from exc
+
+    retrying = with_retry(RunnableLambda(bounded))
 
     async def attempt(
         target: Runnable[Input, Output], payload: Input, config: RunnableConfig
     ) -> Output:
+        budget = primary_seconds(has_fallback)
+        if budget <= 0:
+            raise ModelTimeoutError("No primary budget")
+        if budget < 2 * per_call + 0.75:
+            target = model
+        end = asyncio.get_running_loop().time() + budget
+        scope = primary_end.set(end)
         try:
-            async with asyncio.timeout(primary_seconds(has_fallback)):
+            async with asyncio.timeout_at(end):
                 return await target.ainvoke(payload, config)
         except TimeoutError as exc:
             raise ModelTimeoutError("Primary deadline reached") from exc
+        finally:
+            primary_end.reset(scope)
 
     async def invoke(payload: Input, config: RunnableConfig) -> Output:
         if client is None:

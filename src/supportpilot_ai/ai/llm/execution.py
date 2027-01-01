@@ -45,7 +45,9 @@ async def execution_scope(
 ) -> AsyncIterator[RunnableConfig]:
     settings = get_settings()
 
-    end = asyncio.get_running_loop().time() + settings.llm_timeout_seconds
+    total = settings.llm_timeout_seconds
+    # Leave time for serialization and the final transport write.
+    end = asyncio.get_running_loop().time() + total - min(2.0, total * 0.1)
     token = deadline.set(end)
     try:
         async with asyncio.timeout_at(end):

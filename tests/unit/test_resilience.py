@@ -98,3 +98,20 @@ def test_slow_breaker_write_preserves_success(monkeypatch):
     )
     assert asyncio.run(execute_chain(chain, "query")) == "ok"
     assert redis.eval.await_count == 2
+
+
+def test_skip_retry_when_budget_cannot_fit_two_calls(monkeypatch):
+    from supportpilot_ai.ai.llm import protect_primary
+    from supportpilot_ai.core import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 2)
+    primary = AsyncMock(side_effect=ModelTimeoutError("timeout"))
+    secondary = AsyncMock(return_value="ok")
+    chain = protect_primary(
+        RunnableLambda(primary), operation="classification", has_fallback=True
+    ).with_fallbacks(
+        [RunnableLambda(secondary)], exceptions_to_handle=(ModelTimeoutError,)
+    )
+    assert asyncio.run(execute_chain(chain, "query")) == "ok"
+    primary.assert_awaited_once()
+    secondary.assert_awaited_once()
