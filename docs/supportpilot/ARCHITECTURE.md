@@ -54,4 +54,13 @@ Run `uv run pytest -q tests/unit/test_architecture.py` to check static imports. 
 
 The available balance is the plan allowance minus consumed tokens and outstanding reservations, floored at zero. An exact fit is allowed. A missing snapshot denies access. At renewal, supply an explicit snapshot for the new period, even when its counters are zero.
 
-This policy is read-only. The API and CLI do not yet enforce monthly quotas. Before enabling enforcement, atomically check and reserve against current usage for the same tenant and period, then settle actual usage once per reservation. A successful snapshot check alone cannot authorize concurrent spending. Existing concurrency limits and per-attempt output caps remain independent.
+The policy is read-only. For concurrent spending, use [TokenReservations](../../src/supportpilot_ai/modules/quotas/reservations.py) with the current trusted subscription and the runtime Redis client. The API and evaluation CLI do not yet enforce monthly quotas. Existing concurrency limits and output caps remain independent.
+
+## Atomic token reservations
+
+1. Provision a tenant period once with `initialize` and trusted opening usage. Repeated initialization leaves the existing ledger unchanged. Missing state during a request must stop inference. Never recreate a lost ledger from an empty balance.
+2. Call `reserve` with a server-issued ID unique to the provider attempt and a conservative token estimate. Reuse the ID when retrying the Redis operation. Only `ReservationResult.RESERVED` authorizes a new inference. A duplicate cannot authorize a second call. A new billable fallback or retry needs its own reservation.
+3. Call `settle` on the original period with actual usage. Overages are recorded even if they exhaust the plan. Call `release` only for confirmed zero-cost failures. Replaying a completed operation is harmless. Conflicting finalizations require investigation.
+4. Leave unknown usage pending after a timeout, disconnect or worker crash. Reconcile with the same ID once usage is known. Redis connection errors propagate. Never treat an ambiguous Redis result as permission to spend.
+
+The [Lua script](../../src/supportpilot_ai/infrastructure/token_ledger.py) uses one hash per environment, tenant and billing period. Redis time determines admission. Request records share the hash lifetime and expire seven days after the period ends, allowing late settlement. Memory grows with accepted attempts. Plan changes require fresh subscription data on every worker. Durable recovery, automated reconciliation and authenticated subscription lookup remain prerequisites for live billing.

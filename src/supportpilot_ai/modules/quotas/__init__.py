@@ -3,6 +3,10 @@ from supportpilot_ai.modules.quotas.policy import (
     QuotaDenial,
     evaluate_quota,
 )
+from supportpilot_ai.modules.quotas.reservations import (
+    ReservationResult,
+    TokenReservations,
+)
 from supportpilot_ai.modules.quotas.schemas import (
     BillingPeriod,
     Subscription,
@@ -11,6 +15,8 @@ from supportpilot_ai.modules.quotas.schemas import (
 )
 
 __all__ = [
+    "ReservationResult",
+    "TokenReservations",
     "BillingPeriod",
     "QuotaDecision",
     "QuotaDenial",
