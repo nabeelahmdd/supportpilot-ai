@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from langchain_core.runnables import Runnable
 
 from supportpilot_ai.modules.ticket_classification import (
     TicketClassification,
     TicketClassificationRequest,
+    classification_slot,
     classify_ticket,
     get_classification_chain,
 )
@@ -27,9 +28,11 @@ ClassificationChain = Annotated[
 )
 async def classify_ticket_endpoint(
     payload: TicketClassificationRequest,
+    request: Request,
     chain: ClassificationChain,
 ) -> TicketClassification:
-    return await classify_ticket(
-        query=payload.query,
-        chain=chain,
-    )
+    async with classification_slot(request.app.state.classification_slots):
+        return await classify_ticket(
+            query=payload.query,
+            chain=chain,
+        )

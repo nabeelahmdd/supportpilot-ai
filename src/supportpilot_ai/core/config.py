@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     stream_first_text_seconds: float = Field(default=5, gt=0)
     stream_idle_seconds: float = Field(default=15, gt=0)
     stream_send_seconds: float = Field(default=10, gt=0)
+    classification_worker_limit: int = Field(default=16, ge=1)
+    classification_global_limit: int = Field(default=0, ge=0)
     stream_worker_limit: int = Field(default=32, ge=1)
     stream_global_limit: int = Field(default=0, ge=0)
     stream_metrics_enabled: bool = False

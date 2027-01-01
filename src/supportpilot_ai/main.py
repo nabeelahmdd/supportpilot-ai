@@ -35,6 +35,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(title="SupportPilot AI", version="0.0.1", lifespan=lifespan)
 
+    app.state.classification_slots = CapacityLimiter(
+        get_settings().classification_worker_limit
+    )
     app.state.stream_slots = CapacityLimiter(get_settings().stream_worker_limit)
     app.add_middleware(RequestTransport)
 

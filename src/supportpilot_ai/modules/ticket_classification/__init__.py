@@ -1,3 +1,4 @@
+from supportpilot_ai.modules.ticket_classification.admission import classification_slot
 from supportpilot_ai.modules.ticket_classification.dependencies import (
     get_classification_chain,
 )
@@ -14,6 +15,7 @@ from supportpilot_ai.modules.ticket_classification.services import (
 )
 
 __all__ = [
+    "classification_slot",
     "TicketClassification",
     "TicketClassificationRequest",
     "classification_prompt",

@@ -29,8 +29,10 @@ async def ready(request: Request) -> dict[str, str]:
     settings = get_settings()
     if settings.require_models and not request.app.state.ai_prepared:
         raise HTTPException(status_code=503, detail="AI unavailable")
-    if settings.stream_global_limit or (
-        settings.redis_url and not (settings.llm_fallback_model or "").strip()
+    if (
+        settings.classification_global_limit
+        or settings.stream_global_limit
+        or (settings.redis_url and not (settings.llm_fallback_model or "").strip())
     ):
         try:
             async with asyncio.timeout(0.5):

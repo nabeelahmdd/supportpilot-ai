@@ -107,3 +107,21 @@ def test_error_contract(error, status, code, monkeypatch):
     assert response.json()["error"]["code"] == code
     assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
     assert "private" not in response.text
+
+
+def test_exhausted_classification_capacity_skips_model(monkeypatch):
+    monkeypatch.setattr(get_settings(), "classification_worker_limit", 1)
+    app = create_app()
+    model = AsyncMock(return_value={"category": "order"})
+    app.dependency_overrides[get_classification_chain] = lambda: RunnableLambda(model)
+    with TestClient(app) as client:
+        slots = app.state.classification_slots
+        client.portal.call(slots.acquire_on_behalf_of, "busy")
+        try:
+            response = client.post(PATH, json={"query": "status?"})
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == "classification_capacity"
+            model.assert_not_awaited()
+        finally:
+            client.portal.call(slots.release_on_behalf_of, "busy")
+        assert client.post(PATH, json={"query": "status?"}).status_code == 200

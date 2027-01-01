@@ -9,6 +9,7 @@ class ErrorCode(StrEnum):
     LLM_TIMEOUT = "llm_timeout"
     LLM_UNAVAILABLE = "llm_unavailable"
     LLM_RATE_LIMIT = "llm_rate_limit"
+    CLASSIFICATION_CAPACITY = "classification_capacity"
     STREAM_CAPACITY = "stream_capacity"
 
 
