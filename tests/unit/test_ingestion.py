@@ -83,3 +83,27 @@ def test_concurrent_replay_shares_one_revision(tmp_path):
     assert len(set(results)) == 1
     with closing(sqlite3.connect(file)) as db:
         assert ingest(FixtureCatalog(db), "atlas", b"30 days").version == 2
+
+
+def test_offline_demo_replays_without_rollback():
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "scripts/ingest_policies.py"
+    output = subprocess.check_output([sys.executable, str(script)], text=True)
+    rows = [json.loads(line) for line in output.splitlines()]
+    first, replay, changed, other, old = rows
+    assert first == replay
+    assert first["document_id"] == changed["document_id"] != other["document_id"]
+    assert first["hash"] != changed["hash"]
+    assert [(r["version"], r["latest"]) for r in rows] == [
+        (1, 1),
+        (1, 1),
+        (2, 2),
+        (1, 1),
+        (1, 2),
+    ]
+    assert old["hash"] == first["hash"]
+    assert "Unopened items" not in output
