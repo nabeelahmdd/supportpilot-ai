@@ -33,6 +33,7 @@ async def evaluate() -> None:
                         case["ticket"],
                         chain,
                         run_name="classification_evaluation",
+                        capacity=runtime.classification_capacity,
                         tracing=runtime.tracing,
                     )
                     actual: str = result.category

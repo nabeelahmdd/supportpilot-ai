@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
+from anyio import CapacityLimiter
 from langchain_core.runnables import Runnable
 from langsmith import Client
 from redis.asyncio import Redis
@@ -21,6 +22,7 @@ from supportpilot_ai.infrastructure.observability import (
 )
 from supportpilot_ai.modules.chat import build_chat_chain
 from supportpilot_ai.modules.ticket_classification import (
+    ClassificationCapacity,
     TicketClassification,
     build_classification_chain,
 )
@@ -40,6 +42,7 @@ class Runtime:
     redis: Redis | None
     tracing: Client | None
     ai: AIChains | None
+    classification_capacity: ClassificationCapacity
 
     def require_ai(self) -> AIChains:
         if self.ai is None:
@@ -79,4 +82,5 @@ async def create_runtime(*, require_ai: bool = False) -> AsyncIterator[Runtime]:
                 )
             else:
                 stack.push_async_callback(models.pop_all().aclose)
-        yield Runtime(redis, tracing, ai)
+        slots = CapacityLimiter(get_settings().classification_worker_limit)
+        yield Runtime(redis, tracing, ai, ClassificationCapacity(slots, redis))

@@ -109,7 +109,7 @@ def test_exhausted_classification_capacity_skips_model(monkeypatch):
     model = AsyncMock(return_value={"category": "order"})
     app.dependency_overrides[get_classification_chain] = lambda: RunnableLambda(model)
     with TestClient(app) as client:
-        slots = app.state.classification_slots
+        slots = app.state.runtime.classification_capacity.slots
         client.portal.call(slots.acquire_on_behalf_of, "busy")
         try:
             response = client.post(PATH, json={"query": "status?"})

@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from anyio import CapacityLimiter
 from redis.asyncio import Redis
@@ -16,6 +17,12 @@ from supportpilot_ai.infrastructure import (
 class ClassificationCapacityError(ApplicationError):
     code = ErrorCode.CLASSIFICATION_CAPACITY
     message = "Classification capacity is temporarily unavailable."
+
+
+@dataclass(frozen=True, slots=True)
+class ClassificationCapacity:
+    slots: CapacityLimiter
+    redis: Redis | None
 
 
 @asynccontextmanager
