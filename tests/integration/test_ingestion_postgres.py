@@ -3,7 +3,7 @@ import os
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, inspect, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from supportpilot_ai.modules.ingestion import (
@@ -83,5 +83,35 @@ def test_concurrent_first_and_changed_uploads(run_postgres):
         assert sorted(r.version for r in changed) == list(range(2, 8))
         latest = await repo.latest(tenant_id=a, source_id="returns")
         assert latest.version == 7
+
+    run_postgres(scenario)
+
+
+def test_revision_keys(run_postgres):
+    async def scenario(repo, ingest, a, b):
+        original = await ingest(b"original")
+        await ingest(b"updated")
+        await ingest(b"original")
+
+        async with repo.sessions() as session:
+            conn = await session.connection()
+            table = DocumentRevision.__tablename__
+            pk = await conn.run_sync(lambda c: inspect(c).get_pk_constraint(table))
+            assert pk["constrained_columns"] == ["id"]
+            constraints = await conn.run_sync(
+                lambda c: inspect(c).get_unique_constraints(table)
+            )
+            assert ["document_id", "version"] in [
+                u["column_names"] for u in constraints
+            ]
+            ids = (
+                await session.scalars(
+                    select(DocumentRevision.id).where(
+                        DocumentRevision.document_id == original.document_id
+                    )
+                )
+            ).all()
+            assert len(ids) == len(set(ids)) == 2
+            assert all(isinstance(key, int) for key in ids)
 
     run_postgres(scenario)
