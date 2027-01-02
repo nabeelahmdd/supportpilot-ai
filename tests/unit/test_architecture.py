@@ -18,6 +18,7 @@ PUBLIC = (
     "ai.llm",
     "modules.ticket_classification",
     "modules.chat",
+    "modules.ingestion",
     "modules.quotas",
     "core",
     "infrastructure.observability",
