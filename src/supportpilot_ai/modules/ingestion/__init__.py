@@ -3,6 +3,7 @@ from supportpilot_ai.modules.ingestion.models import DocumentRevision, SourceDoc
 from supportpilot_ai.modules.ingestion.repositories import RevisionRepository
 from supportpilot_ai.modules.ingestion.schemas import Revision
 from supportpilot_ai.modules.ingestion.services import IngestionService
+from supportpilot_ai.modules.ingestion.splitters import ChunkingConfig, split_revision
 
 __all__ = [
     "RevisionRepository",
@@ -11,4 +12,6 @@ __all__ = [
     "MAX_BYTES",
     "IngestionService",
     "Revision",
+    "ChunkingConfig",
+    "split_revision",
 ]
