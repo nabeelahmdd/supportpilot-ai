@@ -44,6 +44,7 @@ async def main() -> None:
                         "source": source,
                         "document_id": revision.document_id[:12],
                         "hash": revision.content_hash[:12],
+                        "revision_id": revision.revision_id,
                         "version": revision.version,
                         "latest": latest.version,
                     }
