@@ -90,8 +90,9 @@ def test_concurrent_first_and_changed_uploads(run_postgres):
 def test_revision_keys(run_postgres):
     async def scenario(repo, ingest, a, b):
         original = await ingest(b"original")
-        await ingest(b"updated")
-        await ingest(b"original")
+        updated = await ingest(b"updated")
+        replay = await ingest(b"original")
+        assert replay.revision_id == original.revision_id
 
         async with repo.sessions() as session:
             conn = await session.connection()
@@ -112,6 +113,7 @@ def test_revision_keys(run_postgres):
                 )
             ).all()
             assert len(ids) == len(set(ids)) == 2
+            assert set(ids) == {original.revision_id, updated.revision_id}
             assert all(isinstance(key, int) for key in ids)
 
     run_postgres(scenario)

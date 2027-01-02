@@ -13,6 +13,7 @@ def _revision(doc: SourceDocument, row: DocumentRevision) -> Revision:
         tenant_id=doc.tenant_id,
         source_id=doc.source_id,
         document_id=doc.document_id,
+        revision_id=row.id,
         version=row.version,
         content_hash=row.content_hash,
         text=row.body,
@@ -74,6 +75,7 @@ class RevisionRepository:
                 body=body,
             )
             session.add(row)
+            await session.flush()
             return _revision(doc, row)
 
     async def latest(self, *, tenant_id: str, source_id: str) -> Revision | None:
